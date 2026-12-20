@@ -21,6 +21,7 @@ import { useAuth } from "@/lib/authContext";
 import { DESTINATION_IMAGES, VEHICLE_IMAGES, getDestinationImage, getVehicleImage } from "@/lib/mediaAssets";
 import QuoteSubmitterModal from "./QuoteSubmitterModal";
 import OperatorDocumentManager from "./OperatorDocumentManager";
+import TripSheetModal from "./TripSheetModal";
 import AuthModal from "@/components/common/AuthModal";
 
 export default function PartnerHubView() {
@@ -35,6 +36,7 @@ export default function PartnerHubView() {
   const [showAddVehicle, setShowAddVehicle] = useState(false);
   const [showDocVerification, setShowDocVerification] = useState(false);
   const [quotingTrip, setQuotingTrip] = useState<TripRequest | null>(null);
+  const [tripSheetBooking, setTripSheetBooking] = useState<Booking | null>(null);
 
   // New vehicle form state
   const [name, setName] = useState("");
@@ -484,13 +486,20 @@ export default function PartnerHubView() {
                     Traveler: {b.traveler_name} · Vehicle: {b.vehicle_name} ({b.vehicle_reg})
                   </p>
                 </div>
-                <div className="text-right shrink-0">
-                  <span className="text-base font-bold text-[#075E54]">
+                <div className="text-right shrink-0 space-y-1.5">
+                  <span className="text-base font-bold text-[#075E54] block">
                     ₹{b.total_amount.toLocaleString("en-IN")}
                   </span>
-                  <span className="block text-[11px] font-medium text-[#075E54] mt-0.5">
+                  <span className="block text-[11px] font-medium text-[#075E54]">
                     {b.journey_status}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => setTripSheetBooking(b)}
+                    className="px-2.5 py-1 rounded-lg bg-[#DDF7ED] hover:bg-emerald-100 text-[#075E54] text-[10px] font-semibold cursor-pointer transition-colors"
+                  >
+                    Driver &amp; Trip Sheet
+                  </button>
                 </div>
               </div>
             ))}
@@ -507,6 +516,15 @@ export default function PartnerHubView() {
             setQuotingTrip(null);
             loadData();
           }}
+        />
+      )}
+
+      {/* Driver Assignment & Digital Trip Sheet Modal */}
+      {tripSheetBooking && (
+        <TripSheetModal
+          booking={tripSheetBooking}
+          onClose={() => setTripSheetBooking(null)}
+          onUpdated={loadData}
         />
       )}
 

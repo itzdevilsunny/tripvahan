@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   FileText,
   Printer,
@@ -14,8 +14,13 @@ import {
   Clock,
   Award,
   Download,
+  Copy,
+  KeyRound,
+  UserCheck,
 } from "lucide-react";
-import { Booking } from "@/lib/types";
+import { Booking, TripSheet } from "@/lib/types";
+import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { useToast } from "@/components/common/ToastProvider";
 
 interface Props {
   booking: Booking;
@@ -24,6 +29,42 @@ interface Props {
 
 export default function BookingVoucherModal({ booking, onClose }: Props) {
   const printRef = useRef<HTMLDivElement>(null);
+  const { showToast } = useToast();
+  const [tripSheet, setTripSheet] = useState<TripSheet | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function loadTripSheet() {
+      if (!isSupabaseConfigured) return;
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session?.access_token) return;
+        const res = await fetch(`/api/bookings/${booking.id}/trip-sheet`, {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (active && json.data) setTripSheet(json.data);
+      } catch {
+        // Non-blocking on voucher preview
+      }
+    }
+    loadTripSheet();
+    return () => {
+      active = false;
+    };
+  }, [booking.id]);
+
+  const handleCopyOtp = async (label: string, otp: string) => {
+    try {
+      await navigator.clipboard.writeText(otp);
+      showToast(`${label} copied to clipboard`, "success");
+    } catch {
+      showToast(`Your ${label} is ${otp}`, "info");
+    }
+  };
 
   const handlePrint = () => {
     window.print();
@@ -71,7 +112,7 @@ export default function BookingVoucherModal({ booking, onClose }: Props) {
                 </span>
               </div>
               <p className="text-xs text-[#718096] mt-0.5">
-                India's Verified Outstation Commercial Fleet Marketplace
+                India&apos;s Verified Outstation Commercial Fleet Marketplace
               </p>
             </div>
             <div className="sm:text-right">
@@ -146,6 +187,107 @@ export default function BookingVoucherModal({ booking, onClose }: Props) {
               <div className="text-xs text-emerald-700 font-medium">✓ Verified Operator Partner</div>
             </div>
           </div>
+
+          {/* Assigned Driver & Digital Trip Sheet (OTP Verification) */}
+          {tripSheet && (
+            <div className="p-4 rounded-2xl border border-[#075E54]/20 bg-[#F0FAF6] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#075E54]">
+                  <UserCheck className="w-4 h-4" />
+                  <span>Assigned Driver &amp; Digital Trip Sheet</span>
+                </div>
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white text-[#075E54] border border-[#075E54]/20">
+                  {tripSheet.trip_status.replace("_", " ")}
+                </span>
+              </div>
+
+              {tripSheet.driver_name && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-white rounded-xl p-3 border border-[#E5EAF0]">
+                  <div>
+                    <span className="text-[10px] text-[#718096] block">Driver</span>
+                    <span className="font-bold text-[#172B2A]">{tripSheet.driver_name}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-[#718096] block">Phone</span>
+                    <span className="font-semibold text-[#172B2A]">{tripSheet.driver_phone || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-[#718096] block">License No.</span>
+                    <span className="font-mono font-semibold text-[#172B2A]">{tripSheet.driver_license_no || "—"}</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Active Traveller OTPs (hidden on print for security) */}
+              {tripSheet.start_otp && (
+                <div className="flex items-center justify-between p-3 rounded-xl bg-white border border-emerald-300 print:hidden">
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="w-4 h-4 text-[#075E54]" />
+                    <div>
+                      <span className="text-[10px] font-semibold uppercase text-[#718096] block">Start Trip OTP</span>
+                      <span className="text-lg font-mono font-black tracking-widest text-[#075E54]">{tripSheet.start_otp}</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyOtp("Start OTP", tripSheet.start_otp!)}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#DDF7ED] text-[#075E54] text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    Copy
+                  </button>
+                </div>
+              )}
+
+              {tripSheet.end_otp && (
+                <div className="flex items-center justify-between p-3 rounded-xl bg-white border border-emerald-300 print:hidden">
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="w-4 h-4 text-[#075E54]" />
+                    <div>
+                      <span className="text-[10px] font-semibold uppercase text-[#718096] block">End Trip OTP</span>
+                      <span className="text-lg font-mono font-black tracking-widest text-[#075E54]">{tripSheet.end_otp}</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyOtp("End OTP", tripSheet.end_otp!)}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#DDF7ED] text-[#075E54] text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    Copy
+                  </button>
+                </div>
+              )}
+
+              {/* Verified Timestamps & Odometer Summary */}
+              {(tripSheet.start_otp_verified_at || tripSheet.end_otp_verified_at || tripSheet.total_distance_km !== null) && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] bg-white rounded-xl p-3 border border-[#E5EAF0]">
+                  <div>
+                    <span className="text-[10px] text-[#718096] block">Started At</span>
+                    <span className="font-semibold text-[#172B2A]">
+                      {tripSheet.start_otp_verified_at
+                        ? new Date(tripSheet.start_otp_verified_at).toLocaleString("en-IN")
+                        : "Pending"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-[#718096] block">Completed At</span>
+                    <span className="font-semibold text-[#172B2A]">
+                      {tripSheet.end_otp_verified_at
+                        ? new Date(tripSheet.end_otp_verified_at).toLocaleString("en-IN")
+                        : "Pending"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-[#718096] block">Total Distance</span>
+                    <span className="font-bold text-[#075E54]">
+                      {tripSheet.total_distance_km !== null ? `${tripSheet.total_distance_km} km` : "—"}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Authoritative Fare Breakdown */}
           <div className="p-4 rounded-2xl border border-[#E5EAF0] bg-white space-y-3">
