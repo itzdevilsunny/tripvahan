@@ -27,6 +27,9 @@ jobs:
       - name: TypeScript typecheck
         run: npx tsc --noEmit
 
+      - name: Run ESLint
+        run: npm run lint
+
       - name: Run unit test suite
         run: npm test
 

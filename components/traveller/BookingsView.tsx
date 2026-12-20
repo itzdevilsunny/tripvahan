@@ -21,6 +21,7 @@ import {
 import { Booking } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
 import { useAuth } from "@/lib/authContext";
+import { useToast } from "@/components/common/ToastProvider";
 import { getVehicleImage } from "@/lib/mediaAssets";
 import BookingVoucherModal from "./BookingVoucherModal";
 
@@ -30,6 +31,7 @@ interface BookingsViewProps {
 
 export default function BookingsView({ onPlanNewTrip }: BookingsViewProps) {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null);
@@ -58,7 +60,7 @@ export default function BookingsView({ onPlanNewTrip }: BookingsViewProps) {
         await loadBookings();
       }
     } catch (e: any) {
-      alert("Failed to cancel booking: " + e.message);
+      showToast("Failed to cancel booking: " + e.message, "error");
     } finally {
       setIsCancelling(false);
       setCancellingBookingId(null);

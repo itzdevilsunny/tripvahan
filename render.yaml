@@ -11,6 +11,14 @@ services:
       - key: NODE_VERSION
         value: 20.18.0
       - key: NEXT_PUBLIC_SUPABASE_URL
-        value: https://ykaorzsoajfwuzibmgoo.supabase.co
+        sync: false
       - key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-        value: sb_publishable_EBLp2hLf7wwcb8aiv-ZqTQ_QzW_nqUU
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

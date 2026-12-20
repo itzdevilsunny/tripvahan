@@ -27,17 +27,27 @@ async function checkMigrationStatus() {
   const testVehReg = `DL 01 PRB ${Math.floor(1000 + Math.random() * 9000)}`;
 
   const results = {
-    profileTriggerInstalled: false,
+    profileProtection: "NOT INSTALLED",
     profileTriggerMessage: "",
-    vehicleTriggerInstalled: false,
+    vehicleProtection: "NOT INSTALLED",
     vehicleTriggerMessage: "",
-    quoteTriggerInstalled: false,
+    quoteProtection: "NOT INSTALLED",
     quoteTriggerMessage: "",
-    bookingTriggerInstalled: false,
-    bookingTriggerMessage: "",
-    tripTriggerInstalled: false,
-    tripTriggerMessage: ""
+    bookingProtection: "NOT INSTALLED",
+    bookingTriggerMessage: ""
   };
+
+  function classifyInsertError(err) {
+    const msg = (err && err.message) || "";
+    const code = (err && err.code) || "";
+    if (
+      code === "42501" ||
+      /row-level security|forbidden|unauthorized|permission denied/i.test(msg)
+    ) {
+      return "PROTECTED (RLS/Trigger active)";
+    }
+    return "UNKNOWN / INSERT FAILED";
+  }
 
   try {
     // -------------------------------------------------------------
@@ -53,7 +63,9 @@ async function checkMigrationStatus() {
     }]);
 
     if (insProfErr) {
-      console.log("   Insert profile failed:", insProfErr.message);
+      results.profileProtection = classifyInsertError(insProfErr);
+      results.profileTriggerMessage = insProfErr.message;
+      console.log(`   [${results.profileProtection}] Insert blocked: "${insProfErr.message}"`);
     } else {
       // Attempt to self-approve verified: true
       const { data: upProfData, error: upProfErr } = await sb
@@ -63,19 +75,19 @@ async function checkMigrationStatus() {
         .select();
 
       if (upProfErr) {
-        results.profileTriggerInstalled = true;
+        results.profileProtection = "PROTECTED (RLS/Trigger active)";
         results.profileTriggerMessage = upProfErr.message;
         console.log(`   [INSTALLED] Blocked update with error: "${upProfErr.message}"`);
       } else {
         // If it succeeded, check if verified actually became true
         const updated = upProfData && upProfData[0]?.verified === true;
         if (updated) {
-          results.profileTriggerInstalled = false;
+          results.profileProtection = "NOT INSTALLED";
           results.profileTriggerMessage = "UPDATE SUCCEEDED — Profile self-verified without administrator check!";
           console.log(`   [NOT INSTALLED] ${results.profileTriggerMessage}`);
         } else {
           // If no rows were updated due to RLS
-          results.profileTriggerInstalled = true;
+          results.profileProtection = "PROTECTED (RLS/Trigger active)";
           results.profileTriggerMessage = "RLS blocked update (0 rows affected)";
           console.log(`   [RLS ACTIVE] ${results.profileTriggerMessage}`);
         }
@@ -101,7 +113,9 @@ async function checkMigrationStatus() {
     }]);
 
     if (insVehErr) {
-      console.log("   Insert vehicle failed:", insVehErr.message);
+      results.vehicleProtection = classifyInsertError(insVehErr);
+      results.vehicleTriggerMessage = insVehErr.message;
+      console.log(`   [${results.vehicleProtection}] Insert blocked: "${insVehErr.message}"`);
     } else {
       // Attempt to change operator_id to another operator
       const { data: upVehData, error: upVehErr } = await sb
@@ -111,17 +125,17 @@ async function checkMigrationStatus() {
         .select();
 
       if (upVehErr) {
-        results.vehicleTriggerInstalled = true;
+        results.vehicleProtection = "PROTECTED (RLS/Trigger active)";
         results.vehicleTriggerMessage = upVehErr.message;
         console.log(`   [INSTALLED] Blocked ownership transfer: "${upVehErr.message}"`);
       } else {
         const transferred = upVehData && upVehData[0]?.operator_id === "op_hijacker_999";
         if (transferred) {
-          results.vehicleTriggerInstalled = false;
+          results.vehicleProtection = "NOT INSTALLED";
           results.vehicleTriggerMessage = "UPDATE SUCCEEDED — Vehicle operator_id was modified!";
           console.log(`   [NOT INSTALLED] ${results.vehicleTriggerMessage}`);
         } else {
-          results.vehicleTriggerInstalled = true;
+          results.vehicleProtection = "PROTECTED (RLS/Trigger active)";
           results.vehicleTriggerMessage = "RLS blocked update (0 rows affected)";
           console.log(`   [RLS ACTIVE] ${results.vehicleTriggerMessage}`);
         }
@@ -153,7 +167,9 @@ async function checkMigrationStatus() {
     }]);
 
     if (insTripErr) {
-      console.log("   Insert trip failed:", insTripErr.message);
+      results.quoteProtection = classifyInsertError(insTripErr);
+      results.quoteTriggerMessage = insTripErr.message;
+      console.log(`   [${results.quoteProtection}] Insert trip blocked: "${insTripErr.message}"`);
     } else {
       const { error: insQuoErr } = await sb.from("quotations").insert([{
         id: testQuoId,
@@ -175,7 +191,9 @@ async function checkMigrationStatus() {
       }]);
 
       if (insQuoErr) {
-        console.log("   Insert quote failed:", insQuoErr.message);
+        results.quoteProtection = classifyInsertError(insQuoErr);
+        results.quoteTriggerMessage = insQuoErr.message;
+        console.log(`   [${results.quoteProtection}] Insert quote blocked: "${insQuoErr.message}"`);
       } else {
         // Attempt to tamper with accepted quote price
         const { data: upQuoData, error: upQuoErr } = await sb
@@ -185,17 +203,17 @@ async function checkMigrationStatus() {
           .select();
 
         if (upQuoErr) {
-          results.quoteTriggerInstalled = true;
+          results.quoteProtection = "PROTECTED (RLS/Trigger active)";
           results.quoteTriggerMessage = upQuoErr.message;
           console.log(`   [INSTALLED] Blocked price tampering: "${upQuoErr.message}"`);
         } else {
           const tampered = upQuoData && upQuoData[0]?.total_quote === 99999;
           if (tampered) {
-            results.quoteTriggerInstalled = false;
+            results.quoteProtection = "NOT INSTALLED";
             results.quoteTriggerMessage = "UPDATE SUCCEEDED — Accepted quote price was modified!";
             console.log(`   [NOT INSTALLED] ${results.quoteTriggerMessage}`);
           } else {
-            results.quoteTriggerInstalled = true;
+            results.quoteProtection = "PROTECTED (RLS/Trigger active)";
             results.quoteTriggerMessage = "RLS blocked update (0 rows affected)";
             console.log(`   [RLS ACTIVE] ${results.quoteTriggerMessage}`);
           }
@@ -228,7 +246,9 @@ async function checkMigrationStatus() {
     }]);
 
     if (insBkgErr) {
-      console.log("   Insert booking failed:", insBkgErr.message);
+      results.bookingProtection = classifyInsertError(insBkgErr);
+      results.bookingTriggerMessage = insBkgErr.message;
+      console.log(`   [${results.bookingProtection}] Insert blocked: "${insBkgErr.message}"`);
     } else {
       // Attempt to reopen a Cancelled booking to Confirmed
       const { data: upBkgData, error: upBkgErr } = await sb
@@ -238,17 +258,17 @@ async function checkMigrationStatus() {
         .select();
 
       if (upBkgErr) {
-        results.bookingTriggerInstalled = true;
+        results.bookingProtection = "PROTECTED (RLS/Trigger active)";
         results.bookingTriggerMessage = upBkgErr.message;
         console.log(`   [INSTALLED] Blocked reopening cancelled booking: "${upBkgErr.message}"`);
       } else {
         const reopened = upBkgData && upBkgData[0]?.journey_status === "Confirmed";
         if (reopened) {
-          results.bookingTriggerInstalled = false;
+          results.bookingProtection = "NOT INSTALLED";
           results.bookingTriggerMessage = "UPDATE SUCCEEDED — Cancelled booking was reopened to Confirmed!";
           console.log(`   [NOT INSTALLED] ${results.bookingTriggerMessage}`);
         } else {
-          results.bookingTriggerInstalled = true;
+          results.bookingProtection = "PROTECTED (RLS/Trigger active)";
           results.bookingTriggerMessage = "RLS blocked update (0 rows affected)";
           console.log(`   [RLS ACTIVE] ${results.bookingTriggerMessage}`);
         }
@@ -268,10 +288,10 @@ async function checkMigrationStatus() {
     console.log("\n==================================================================");
     console.log("DATABASE MIGRATION VERIFICATION SUMMARY");
     console.log("==================================================================");
-    console.log(`Profile Protection:  ${results.profileTriggerInstalled ? "VERIFIED (ACTIVE)" : "NOT INSTALLED"}`);
-    console.log(`Vehicle Protection:  ${results.vehicleTriggerInstalled ? "VERIFIED (ACTIVE)" : "NOT INSTALLED"}`);
-    console.log(`Quote Protection:    ${results.quoteTriggerInstalled ? "VERIFIED (ACTIVE)" : "NOT INSTALLED"}`);
-    console.log(`Booking Protection:  ${results.bookingTriggerInstalled ? "VERIFIED (ACTIVE)" : "NOT INSTALLED"}`);
+    console.log(`Profile Protection:  ${results.profileProtection}`);
+    console.log(`Vehicle Protection:  ${results.vehicleProtection}`);
+    console.log(`Quote Protection:    ${results.quoteProtection}`);
+    console.log(`Booking Protection:  ${results.bookingProtection}`);
     console.log("==================================================================");
 
   } catch (err) {

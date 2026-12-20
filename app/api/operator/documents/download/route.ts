@@ -1,8 +1,15 @@
 import { NextResponse } from "next/server";
-import { serverSupabase } from "@/lib/supabaseServer";
+import { isServerSupabaseConfigured, serverSupabase } from "@/lib/supabaseServer";
 
 export async function GET(req: Request) {
   try {
+    if (!isServerSupabaseConfigured) {
+      return NextResponse.json(
+        { error: "Storage service unavailable: Supabase server credentials are not configured" },
+        { status: 503 }
+      );
+    }
+
     const authHeader = req.headers.get("Authorization") || req.headers.get("authorization");
     const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
 
@@ -35,42 +42,37 @@ export async function GET(req: Request) {
       );
     }
 
-    // 1. Fetch document metadata from database or memory
-    let docRecord: any = null;
-    try {
-      const { data, error } = await serverSupabase
-        .from("operator_documents")
-        .select("*")
-        .eq("id", documentId)
-        .maybeSingle();
+    // 1. Fetch document metadata from database
+    const { data: docRecord, error: docError } = await serverSupabase
+      .from("operator_documents")
+      .select("*")
+      .eq("id", documentId)
+      .maybeSingle();
 
-      if (!error && data) {
-        docRecord = data;
-      }
-    } catch {
-      // In-memory fallback
+    if (docError) {
+      return NextResponse.json(
+        { error: `Database unavailable: Failed to retrieve document metadata (${docError.message})` },
+        { status: 503 }
+      );
     }
 
     if (!docRecord) {
-      // Fallback lookup for baseline test documents
-      if (documentId.startsWith("doc_rajputana")) {
-        docRecord = {
-          id: documentId,
-          operator_id: "op_rajputana",
-          file_path: `op_rajputana/commercial_rc/${documentId}.pdf`,
-          file_name: `${documentId}.pdf`,
-        };
-      } else {
-        return NextResponse.json({ error: "Document record not found" }, { status: 404 });
-      }
+      return NextResponse.json({ error: "Document record not found" }, { status: 404 });
     }
 
     // 2. Fetch user profile to check role
-    const { data: profile } = await serverSupabase
+    const { data: profile, error: profileError } = await serverSupabase
       .from("profiles")
       .select("id, role")
       .eq("id", user.id)
       .maybeSingle();
+
+    if (profileError) {
+      return NextResponse.json(
+        { error: `Database unavailable: Failed to verify caller role (${profileError.message})` },
+        { status: 503 }
+      );
+    }
 
     const isOwner = docRecord.operator_id === user.id;
     const isAdmin = profile?.role === "admin";
@@ -84,34 +86,31 @@ export async function GET(req: Request) {
     }
 
     // 4. Generate short-lived (60s) signed URL from private Supabase Storage
-    try {
-      const { data: signedData, error: signedErr } = await serverSupabase.storage
-        .from("operator-documents")
-        .createSignedUrl(docRecord.file_path, 60);
+    const { data: signedData, error: signedErr } = await serverSupabase.storage
+      .from("operator-documents")
+      .createSignedUrl(docRecord.file_path, 60);
 
-      if (!signedErr && signedData?.signedUrl) {
-        return NextResponse.json({
-          success: true,
-          document_id: documentId,
-          signed_url: signedData.signedUrl,
-          expires_in: 60,
-          private_storage: true,
-        });
-      }
-    } catch {
-      // Fallback signed mock URL for offline/test environments
+    if (signedErr || !signedData?.signedUrl) {
+      return NextResponse.json(
+        {
+          error: "Storage signing failed: Unable to generate short-lived signed download URL",
+          details: signedErr?.message || "No signed URL returned by storage provider",
+        },
+        { status: 503 }
+      );
     }
-
-    const mockSignedUrl = `https://ykaorzsoajfwuzibmgoo.supabase.co/storage/v1/object/sign/operator-documents/${docRecord.file_path}?token=mock_jwt_exp_${Date.now() + 60000}`;
 
     return NextResponse.json({
       success: true,
       document_id: documentId,
-      signed_url: mockSignedUrl,
+      signed_url: signedData.signedUrl,
       expires_in: 60,
       private_storage: true,
     });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Failed to generate signed download URL" }, { status: 500 });
+    return NextResponse.json(
+      { error: err.message || "Failed to generate signed download URL" },
+      { status: 500 }
+    );
   }
 }

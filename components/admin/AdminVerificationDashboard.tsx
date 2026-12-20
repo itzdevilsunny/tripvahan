@@ -28,8 +28,10 @@ import {
 import { ComplianceDocument, OperatorVerificationDetail, VerificationAuditEntry } from "@/lib/types";
 import { supabase } from "@/lib/supabase";
 import AuthModal from "@/components/common/AuthModal";
+import { useToast } from "@/components/common/ToastProvider";
 
 export default function AdminVerificationDashboard() {
+  const { showToast } = useToast();
   const [operators, setOperators] = useState<OperatorVerificationDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -107,10 +109,10 @@ export default function AdminVerificationDashboard() {
         await fetchOperators();
         setTimeout(() => setActionNotice(null), 4000);
       } else {
-        alert(json.error || "Approval failed");
+        showToast(json.error || "Approval failed", "error");
       }
     } catch (err: any) {
-      alert(err.message || "Approval request failed");
+      showToast(err.message || "Approval request failed", "error");
     } finally {
       setIsProcessing(false);
     }
@@ -119,7 +121,7 @@ export default function AdminVerificationDashboard() {
   const handleRejectSubmit = async () => {
     if (!selectedOperator) return;
     if (!rejectReason) {
-      alert("Please select or enter a rejection reason.");
+      showToast("Please select or enter a rejection reason.", "error");
       return;
     }
 
@@ -147,10 +149,10 @@ export default function AdminVerificationDashboard() {
         await fetchOperators();
         setTimeout(() => setActionNotice(null), 4000);
       } else {
-        alert(json.error || "Rejection failed");
+        showToast(json.error || "Rejection failed", "error");
       }
     } catch (err: any) {
-      alert(err.message || "Rejection request failed");
+      showToast(err.message || "Rejection request failed", "error");
     } finally {
       setIsProcessing(false);
     }
@@ -614,10 +616,10 @@ export default function AdminVerificationDashboard() {
                                   }
                                 } else {
                                   const err = await res.json();
-                                  alert(err.error || "Failed to generate download link");
+                                  showToast(err.error || "Failed to generate download link", "error");
                                 }
                               } catch {
-                                alert("Failed to fetch signed document preview");
+                                showToast("Failed to fetch signed document preview", "error");
                               }
                             }}
                             className="px-2 py-0.5 rounded-md bg-[#F7F8FA] hover:bg-emerald-50 text-[10px] font-semibold text-[#075E54] border border-[#E5EAF0] flex items-center gap-1 cursor-pointer transition-colors"
@@ -653,7 +655,7 @@ export default function AdminVerificationDashboard() {
                             Timestamp: {new Date(entry.decided_at).toLocaleString("en-IN")}
                           </span>
                           {entry.notes && (
-                            <p className="text-[11px] text-slate-700 mt-1 italic">"{entry.notes}"</p>
+                            <p className="text-[11px] text-slate-700 mt-1 italic">&ldquo;{entry.notes}&rdquo;</p>
                           )}
                           {entry.reason && (
                             <p className="text-[11px] text-rose-700 mt-1 font-semibold">

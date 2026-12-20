@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { OperatorDocument } from "@/lib/types";
 import { supabase } from "@/lib/supabase";
+import { useToast } from "@/components/common/ToastProvider";
 
 interface Props {
   operatorId: string;
@@ -55,6 +56,7 @@ const STATUTORY_CATEGORIES = [
 ];
 
 export default function OperatorDocumentManager({ operatorId, isVerified }: Props) {
+  const { showToast } = useToast();
   const [documents, setDocuments] = useState<OperatorDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -207,10 +209,10 @@ export default function OperatorDocumentManager({ operatorId, isVerified }: Prop
         }
       } else {
         const errJson = await res.json();
-        alert(errJson.error || "Failed to generate download link");
+        showToast(errJson.error || "Failed to generate download link", "error");
       }
-    } catch (err: any) {
-      alert("Network error opening document");
+    } catch {
+      showToast("Network error opening document", "error");
     }
   };
 
