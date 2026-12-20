@@ -28,6 +28,7 @@ import { useAuth } from "@/lib/authContext";
 import { DESTINATION_IMAGES, getVehicleImage } from "@/lib/mediaAssets";
 import AuthModal from "@/components/common/AuthModal";
 import AiTripPlannerModal, { TransferredAiPlan } from "./AiTripPlannerModal";
+import RouteMapCostPanel from "./RouteMapCostPanel";
 
 export interface InitialCircuit {
   origin?: string;
@@ -621,6 +622,16 @@ export default function PlanTripView({
           </p>
         )}
       </div>
+
+      {/* Interactive OpenStreetMap Route Preview & Live Cost Breakdown */}
+      <RouteMapCostPanel
+        origin={origin}
+        destination={destination}
+        stops={stops}
+        duration={duration}
+        circuitType={circuitType}
+        onDistanceResolved={(km) => setDistanceKm(km)}
+      />
 
       {/* 4. Travel Dates Panel matching Column 4 mockup */}
       <div className="bg-white rounded-2xl p-4 border border-[#E5EAF0] shadow-xs flex items-center justify-between gap-3">
