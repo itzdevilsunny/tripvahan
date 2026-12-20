@@ -102,6 +102,9 @@ export interface Vehicle {
   compliance_status: string;
   speed_governor_status: string;
   status: "Available" | "On Trip" | "Maintenance";
+  bidding_suspended?: boolean;
+  suspension_reason?: string | null;
+  suspended_at?: string | null;
   image_url?: string;
   created_at?: string;
 }
@@ -187,7 +190,60 @@ export interface Booking {
   pickup_date?: string;
   start_date?: string;
   return_date?: string;
+  advance_required_inr?: number | null;
+  advance_paid_inr?: number | null;
+  balance_due_inr?: number | null;
+  payment_status?: PaymentStatus;
   created_at?: string;
+}
+
+export type PaymentStatus =
+  | "pending_advance"
+  | "partially_paid"
+  | "fully_paid"
+  | "refund_pending"
+  | "refunded";
+
+export interface BookingPayment {
+  id: string;
+  booking_id: string;
+  payer_user_id: string;
+  method: "upi" | "razorpay" | "cash_at_pickup";
+  stage: "advance" | "balance" | "refund";
+  amount_inr: number;
+  gateway_order_id?: string | null;
+  gateway_payment_id?: string | null;
+  status: "pending" | "verified" | "failed" | "refunded";
+  notes?: string | null;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface PaymentSummary {
+  total_amount_inr: number;
+  advance_required_inr: number;
+  advance_paid_inr: number;
+  balance_due_inr: number;
+  payment_status: PaymentStatus;
+}
+
+export interface TripReview {
+  id: string;
+  booking_id: string;
+  traveller_id: string;
+  operator_id: string;
+  vehicle_id?: string | null;
+  rating: number;
+  punctuality_rating?: number | null;
+  vehicle_condition_rating?: number | null;
+  comment?: string | null;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface ReviewSummary {
+  average_rating: number;
+  reviews_count: number;
 }
 
 export interface NotificationItem {

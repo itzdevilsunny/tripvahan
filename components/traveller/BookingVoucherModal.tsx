@@ -18,7 +18,7 @@ import {
   KeyRound,
   UserCheck,
 } from "lucide-react";
-import { Booking, TripSheet } from "@/lib/types";
+import { Booking, PaymentSummary, TripSheet } from "@/lib/types";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { useToast } from "@/components/common/ToastProvider";
 
@@ -31,27 +31,35 @@ export default function BookingVoucherModal({ booking, onClose }: Props) {
   const printRef = useRef<HTMLDivElement>(null);
   const { showToast } = useToast();
   const [tripSheet, setTripSheet] = useState<TripSheet | null>(null);
+  const [paymentSummary, setPaymentSummary] = useState<PaymentSummary | null>(null);
 
   useEffect(() => {
     let active = true;
-    async function loadTripSheet() {
+    async function loadVoucherExtras() {
       if (!isSupabaseConfigured) return;
       try {
         const {
           data: { session },
         } = await supabase.auth.getSession();
         if (!session?.access_token) return;
-        const res = await fetch(`/api/bookings/${booking.id}/trip-sheet`, {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        });
-        if (!res.ok) return;
-        const json = await res.json();
-        if (active && json.data) setTripSheet(json.data);
+        const headers = { Authorization: `Bearer ${session.access_token}` };
+        const [tsRes, payRes] = await Promise.all([
+          fetch(`/api/bookings/${booking.id}/trip-sheet`, { headers }).catch(() => null),
+          fetch(`/api/bookings/${booking.id}/payment`, { headers }).catch(() => null),
+        ]);
+        if (tsRes && tsRes.ok) {
+          const tsJson = await tsRes.json();
+          if (active && tsJson.data) setTripSheet(tsJson.data);
+        }
+        if (payRes && payRes.ok) {
+          const payJson = await payRes.json();
+          if (active && payJson.summary) setPaymentSummary(payJson.summary);
+        }
       } catch {
         // Non-blocking on voucher preview
       }
     }
-    loadTripSheet();
+    loadVoucherExtras();
     return () => {
       active = false;
     };
@@ -301,6 +309,26 @@ export default function BookingVoucherModal({ booking, onClose }: Props) {
                 <span>Driver Outstation Night Allowances</span>
                 <span className="font-semibold text-slate-800">Included</span>
               </div>
+              {paymentSummary && (
+                <div className="pt-2 mt-2 border-t border-[#E5EAF0] space-y-1">
+                  <div className="flex justify-between text-[#718096]">
+                    <span>Payment Status</span>
+                    <span className="font-bold uppercase text-[10px] text-[#075E54]">
+                      {paymentSummary.payment_status.replace("_", " ")}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[#718096]">
+                    <span>Advance Paid (20% req: ₹{paymentSummary.advance_required_inr.toLocaleString("en-IN")})</span>
+                    <span className="font-semibold text-emerald-700">
+                      ₹{paymentSummary.advance_paid_inr.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[#172B2A] font-bold">
+                    <span>Remaining Balance Due</span>
+                    <span>₹{paymentSummary.balance_due_inr.toLocaleString("en-IN")}</span>
+                  </div>
+                </div>
+              )}
               <div className="flex justify-between text-[#718096]">
                 <span>Interstate State Border Taxes & Highway Tolls</span>
                 <span className="font-semibold text-slate-800">Included</span>
