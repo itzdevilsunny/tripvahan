@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { serverSupabase } from "@/lib/supabaseServer";
+import { isServerSupabaseConfigured, serverSupabase } from "@/lib/supabaseServer";
+import { emitAdminNotifications, emitNotification } from "@/lib/notificationsServer";
 import { OperatorDocument } from "@/lib/types";
 
 // Allowed document types, MIME types, and maximum size
@@ -21,50 +22,6 @@ const ALLOWED_MIME_TYPES = [
 ] as const;
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
-
-// In-memory baseline documents for local development/testing before live DB execution
-const inMemoryDocuments: OperatorDocument[] = [
-  {
-    id: "doc_rajputana_rc",
-    operator_id: "op_rajputana",
-    doc_type: "commercial_rc",
-    title: "Commercial Registration Certificate (RC)",
-    doc_number: "RC-DL-01-TA-9821",
-    issuing_authority: "Ministry of Road Transport & Highways (MoRTH)",
-    file_path: "op_rajputana/commercial_rc/rc_yellow_plate.pdf",
-    file_name: "rc_yellow_plate.pdf",
-    file_size: 1420500,
-    mime_type: "application/pdf",
-    status: "approved",
-    issue_date: "2023-11-01",
-    expiry_date: "2028-11-30",
-    reviewed_by: "admin_lead",
-    reviewer_name: "Compliance Officer",
-    reviewed_at: "2026-10-15T10:30:00Z",
-    created_at: "2026-10-14T08:00:00Z",
-    updated_at: "2026-10-15T10:30:00Z",
-  },
-  {
-    id: "doc_rajputana_aitp",
-    operator_id: "op_rajputana",
-    doc_type: "tourist_permit",
-    title: "All India Tourist Permit (AITP)",
-    doc_number: "AITP-DL-49201",
-    issuing_authority: "State Transport Authority (STA) Delhi NCR",
-    file_path: "op_rajputana/tourist_permit/aitp_delhi_raj.pdf",
-    file_name: "aitp_delhi_raj.pdf",
-    file_size: 980200,
-    mime_type: "application/pdf",
-    status: "approved",
-    issue_date: "2024-05-15",
-    expiry_date: "2027-05-15",
-    reviewed_by: "admin_lead",
-    reviewer_name: "Compliance Officer",
-    reviewed_at: "2026-10-15T10:30:00Z",
-    created_at: "2026-10-14T08:00:00Z",
-    updated_at: "2026-10-15T10:30:00Z",
-  },
-];
 
 async function authenticateCaller(req: Request) {
   const authHeader = req.headers.get("Authorization") || req.headers.get("authorization");
@@ -117,24 +74,28 @@ export async function GET(req: Request) {
       );
     }
 
-    // Try querying database table
-    try {
-      const { data: dbDocs, error: dbErr } = await serverSupabase
-        .from("operator_documents")
-        .select("*")
-        .eq("operator_id", targetOperatorId)
-        .order("created_at", { ascending: false });
-
-      if (!dbErr && dbDocs) {
-        return NextResponse.json({ success: true, data: dbDocs, source: "database" });
-      }
-    } catch {
-      // Continue to in-memory fallback
+    if (!isServerSupabaseConfigured) {
+      return NextResponse.json(
+        { error: "Database unavailable: Supabase server credentials are not configured" },
+        { status: 503 }
+      );
     }
 
-    // Fallback to in-memory documents
-    const filtered = inMemoryDocuments.filter((d) => d.operator_id === targetOperatorId);
-    return NextResponse.json({ success: true, data: filtered, source: "memory" });
+    // Query database table strictly (no ephemeral in-memory fallback)
+    const { data: dbDocs, error: dbErr } = await serverSupabase
+      .from("operator_documents")
+      .select("*")
+      .eq("operator_id", targetOperatorId)
+      .order("created_at", { ascending: false });
+
+    if (dbErr) {
+      return NextResponse.json(
+        { error: `Database unavailable: Failed to retrieve operator documents (${dbErr.message})` },
+        { status: 503 }
+      );
+    }
+
+    return NextResponse.json({ success: true, data: dbDocs || [], source: "database" });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || "Failed to list documents" }, { status: 500 });
   }
@@ -240,15 +201,33 @@ export async function POST(req: Request) {
       }
     }
 
-    // 8. Prevent duplicate active pending/approved documents of the same category
-    const activeMemoryConflict = inMemoryDocuments.find(
-      (d) => d.operator_id === user.id && d.doc_type === doc_type && (d.status === "approved" || d.status === "pending")
-    );
+    if (!isServerSupabaseConfigured) {
+      return NextResponse.json(
+        { error: "Database unavailable: Supabase server credentials are not configured" },
+        { status: 503 }
+      );
+    }
 
-    if (activeMemoryConflict) {
+    // 8. Prevent duplicate active pending/approved documents of the same category in DB
+    const { data: existingDocs, error: conflictErr } = await serverSupabase
+      .from("operator_documents")
+      .select("id, status")
+      .eq("operator_id", user.id)
+      .eq("doc_type", doc_type)
+      .in("status", ["approved", "pending"])
+      .limit(1);
+
+    if (conflictErr) {
+      return NextResponse.json(
+        { error: `Database unavailable: Failed to verify existing documents (${conflictErr.message})` },
+        { status: 503 }
+      );
+    }
+
+    if (existingDocs && existingDocs.length > 0) {
       return NextResponse.json(
         {
-          error: `An active or pending ${title} already exists (${activeMemoryConflict.id}). Resubmission is permitted once reviewed or rejected.`,
+          error: `An active or pending ${title} already exists (${existingDocs[0].id}). Resubmission is permitted once reviewed or rejected.`,
         },
         { status: 409 }
       );
@@ -279,31 +258,34 @@ export async function POST(req: Request) {
       updated_at: new Date().toISOString(),
     };
 
-    // Attempt database insert
-    try {
-      const { data: inserted, error: dbErr } = await serverSupabase
-        .from("operator_documents")
-        .insert([newDoc])
-        .select()
-        .single();
+    const { data: inserted, error: dbErr } = await serverSupabase
+      .from("operator_documents")
+      .insert([newDoc])
+      .select()
+      .single();
 
-      if (!dbErr && inserted) {
-        inMemoryDocuments.unshift(inserted);
-        return NextResponse.json({ success: true, data: inserted, database_synced: true }, { status: 201 });
-      }
-
-      if (dbErr && (dbErr.code === "23505" || dbErr.message?.includes("unique_active_operator_doc"))) {
+    if (dbErr) {
+      if (dbErr.code === "23505" || dbErr.message?.includes("unique_active_operator_doc")) {
         return NextResponse.json(
           { error: `An active document for category '${doc_type}' already exists in database.` },
           { status: 409 }
         );
       }
-    } catch {
-      // Continue to in-memory sync
+      return NextResponse.json(
+        { error: `Database unavailable: Failed to save document record (${dbErr.message})` },
+        { status: 503 }
+      );
     }
 
-    inMemoryDocuments.unshift(newDoc);
-    return NextResponse.json({ success: true, data: newDoc, database_synced: false }, { status: 201 });
+    await emitAdminNotifications({
+      title: "New Operator Document Submitted",
+      message: `${profile?.operator_name || profile?.full_name || "An operator"} uploaded ${title} for compliance review.`,
+      event_type: "document_submitted",
+      entity_type: "operator_document",
+      entity_id: inserted.id,
+    });
+
+    return NextResponse.json({ success: true, data: inserted, database_synced: true }, { status: 201 });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || "Failed to process document upload" }, { status: 500 });
   }
@@ -375,6 +357,32 @@ export async function PATCH(req: Request) {
         { error: "Document review transaction returned no data" },
         { status: 500 }
       );
+    }
+
+    // Best-effort notification to the owning operator
+    try {
+      const { data: docOwner } = await serverSupabase
+        .from("operator_documents")
+        .select("operator_id, title")
+        .eq("id", id)
+        .maybeSingle();
+
+      if (docOwner?.operator_id) {
+        await emitNotification({
+          recipient_user_id: docOwner.operator_id,
+          recipient_role: "operator",
+          title: status === "approved" ? "Document Approved" : "Document Rejected",
+          message:
+            status === "approved"
+              ? `Your ${docOwner.title || "compliance document"} has been approved.`
+              : `Your ${docOwner.title || "compliance document"} was rejected: ${reason}`,
+          event_type: status === "approved" ? "document_approved" : "document_rejected",
+          entity_type: "operator_document",
+          entity_id: id,
+        });
+      }
+    } catch {
+      // non-blocking
     }
 
     return NextResponse.json({

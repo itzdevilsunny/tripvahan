@@ -1,80 +1,7 @@
 import { NextResponse } from "next/server";
-import { serverSupabase } from "@/lib/supabaseServer";
+import { isServerSupabaseConfigured, serverSupabase } from "@/lib/supabaseServer";
+import { emitNotification } from "@/lib/notificationsServer";
 import { ComplianceDocument, OperatorVerificationDetail, VerificationAuditEntry } from "@/lib/types";
-
-// In-memory verification audit log persistence for session & audit trail
-const inMemoryAuditLogs: VerificationAuditEntry[] = [
-  {
-    id: "aud_init_01",
-    operator_id: "op_rajputana",
-    operator_name: "Rajputana Mobility Solutions",
-    action: "approved",
-    decided_by: "Compliance Officer (Govt. Transport Lead)",
-    decided_at: "2026-10-15T10:30:00Z",
-    notes: "Verified commercial All-India Tourist Permit and Speed Governor calibration certificate.",
-  },
-  {
-    id: "aud_init_02",
-    operator_id: "op_ganesh",
-    operator_name: "Shree Ganesh Roadlines",
-    action: "approved",
-    decided_by: "System Admin",
-    decided_at: "2026-10-16T14:15:00Z",
-    notes: "Commercial yellow board DL/RJ verified with National Transport Registry.",
-  },
-];
-
-// Helper to assemble compliance documents for an operator and their primary vehicle
-function buildComplianceDocuments(operatorId: string, vehicleReg?: string): ComplianceDocument[] {
-  const reg = vehicleReg || "DL 01 TA 9821";
-  return [
-    {
-      doc_type: "commercial_rc",
-      title: "Commercial Registration Certificate (RC)",
-      doc_number: `RC-${reg.replace(/\s+/g, "-")}`,
-      issuing_authority: "Ministry of Road Transport & Highways (MoRTH)",
-      expiry_date: "2028-11-30",
-      verified: true,
-      notes: "Commercial Yellow Board plate verified against VAHAN national register.",
-    },
-    {
-      doc_type: "tourist_permit",
-      title: "All India Tourist Permit (AITP)",
-      doc_number: `AITP-${Math.floor(100000 + Math.random() * 900000)}`,
-      issuing_authority: "State Transport Authority (STA) Delhi NCR",
-      expiry_date: "2027-05-15",
-      verified: true,
-      notes: "Interstate passenger transport tax paid. Valid across Golden Triangle circuit.",
-    },
-    {
-      doc_type: "fitness_cert",
-      title: "Vehicle Fitness & Speed Governor Certificate",
-      doc_number: `FIT-${reg.slice(-4)}-2026`,
-      issuing_authority: "Automated Testing Station (ATS) Burari",
-      expiry_date: "2027-03-31",
-      verified: true,
-      notes: "Speed Limiting Device (SLD) calibrated and sealed at maximum 80 km/h.",
-    },
-    {
-      doc_type: "commercial_insurance",
-      title: "Commercial Passenger Carrying Insurance",
-      doc_number: `POL-COMM-${Math.floor(200000 + Math.random() * 800000)}`,
-      issuing_authority: "The New India Assurance Co. Ltd.",
-      expiry_date: "2027-08-14",
-      verified: true,
-      notes: "Comprehensive policy including unlimited third-party liability & passenger personal accident.",
-    },
-    {
-      doc_type: "puc_cert",
-      title: "Pollution Under Control (PUC) Certificate",
-      doc_number: `PUC-DEL-${Math.floor(10000 + Math.random() * 90000)}`,
-      issuing_authority: "Delhi Transport Department Certified Testing Centre",
-      expiry_date: "2027-01-20",
-      verified: true,
-      notes: "BS-VI emissions standards compliant. Opacity / CO within permissible limits.",
-    },
-  ];
-}
 
 /**
  * Pure authorization check for administrator verification actions.
@@ -172,6 +99,13 @@ async function verifyAdminAuth(req: Request): Promise<{
  */
 export async function GET(req: Request) {
   try {
+    if (!isServerSupabaseConfigured) {
+      return NextResponse.json(
+        { error: "Database unavailable: Supabase server credentials are not configured" },
+        { status: 503 }
+      );
+    }
+
     const authCheck = await verifyAdminAuth(req);
     if (!authCheck.authorized) {
       return NextResponse.json(
@@ -187,122 +121,71 @@ export async function GET(req: Request) {
       .in("role", ["operator", "both"])
       .order("created_at", { ascending: false });
 
+    if (profileErr) {
+      return NextResponse.json(
+        { error: `Database unavailable: Failed to load operator profiles (${profileErr.message})` },
+        { status: 503 }
+      );
+    }
+
     // 2. Fetch all vehicles to associate with operators
     const { data: allVehicles, error: vehicleErr } = await serverSupabase
       .from("vehicles")
       .select("*");
 
-    // 3. Fetch persistent audit records from operator_verification_audit table
-    let dbAuditLogs: any[] = [];
-    try {
-      const { data: auditData, error: auditFetchErr } = await serverSupabase
-        .from("operator_verification_audit")
-        .select("*")
-        .order("created_at", { ascending: false });
+    if (vehicleErr) {
+      return NextResponse.json(
+        { error: `Database unavailable: Failed to load operator vehicles (${vehicleErr.message})` },
+        { status: 503 }
+      );
+    }
 
-      if (!auditFetchErr && auditData) {
-        dbAuditLogs = auditData;
-      }
-    } catch {
-      // Continue with in-memory logs if table does not yet exist
+    // 3. Fetch persistent audit records from operator_verification_audit table
+    const { data: auditData, error: auditFetchErr } = await serverSupabase
+      .from("operator_verification_audit")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (auditFetchErr) {
+      return NextResponse.json(
+        { error: `Database unavailable: Failed to load verification audit logs (${auditFetchErr.message})` },
+        { status: 503 }
+      );
     }
 
     // 4. Fetch persistent operator documents from operator_documents table
-    let dbDocuments: any[] = [];
-    try {
-      const { data: docData, error: docErr } = await serverSupabase
-        .from("operator_documents")
-        .select("*");
-      if (!docErr && docData) {
-        dbDocuments = docData;
-      }
-    } catch {
-      // Continue with baseline compliance documents
+    const { data: docData, error: docErr } = await serverSupabase
+      .from("operator_documents")
+      .select("*");
+
+    if (docErr) {
+      return NextResponse.json(
+        { error: `Database unavailable: Failed to load operator documents (${docErr.message})` },
+        { status: 503 }
+      );
     }
 
-    let operators = operatorProfiles || [];
+    const operators = operatorProfiles || [];
     const vehicles = allVehicles || [];
+    const dbAuditLogs = auditData || [];
+    const dbDocuments = docData || [];
 
-    // Fallback baseline operators if database has not yet been seeded
-    if (operators.length === 0) {
-      operators = [
-        {
-          id: "op_rajputana",
-          full_name: "Capt. Vikram Singh",
-          email: "vikram@rajputanamobility.com",
-          phone: "+91 98290 88776",
-          role: "operator",
-          operator_name: "Rajputana Mobility Solutions",
-          operator_code: "DL-OP-409",
-          rating: 4.92,
-          reviews_count: 143,
-          verified: true,
-          created_at: "2026-10-10T08:00:00Z",
-        },
-        {
-          id: "op_ganesh",
-          full_name: "Ganesh Khandelwal",
-          email: "ganesh@shreeganeshroads.in",
-          phone: "+91 94140 12345",
-          role: "operator",
-          operator_name: "Shree Ganesh Roadlines",
-          operator_code: "RJ-OP-112",
-          rating: 4.66,
-          reviews_count: 82,
-          verified: true,
-          created_at: "2026-10-12T11:20:00Z",
-        },
-        {
-          id: "op_himalayan",
-          full_name: "Suresh Rawat",
-          email: "rawat@himalayanfleet.com",
-          phone: "+91 97190 22334",
-          role: "operator",
-          operator_name: "Himalayan Express Cabs",
-          operator_code: "UK-OP-301",
-          rating: 4.8,
-          reviews_count: 19,
-          verified: false,
-          rejection_reason: null,
-          created_at: "2026-10-18T16:45:00Z",
-        },
-        {
-          id: "op_delhi_cabs",
-          full_name: "Amit Saxena",
-          email: "amit@delhicitycabs.net",
-          phone: "+91 98101 99887",
-          role: "operator",
-          operator_name: "Delhi City Cabways",
-          operator_code: "DL-OP-905",
-          rating: 4.3,
-          reviews_count: 11,
-          verified: false,
-          rejection_reason: "Private white registration submitted instead of commercial yellow board.",
-          decided_at: "2026-10-18T12:00:00Z",
-          decided_by: "Compliance Officer",
-          created_at: "2026-10-17T09:10:00Z",
-        },
-      ];
-    }
-
-    // Assemble detailed view
+    // Assemble detailed view strictly from persisted PostgreSQL records
     const details: OperatorVerificationDetail[] = operators.map((op) => {
       const opVehicles = vehicles.filter((v) => v.operator_id === op.id);
-      const primaryReg = opVehicles[0]?.registration_number;
       const opDbDocs = dbDocuments.filter((d) => d.operator_id === op.id);
-      const documents: ComplianceDocument[] = opDbDocs.length > 0
-        ? opDbDocs.map((d) => ({
-            doc_type: d.doc_type,
-            title: d.title,
-            doc_number: d.doc_number || `DOC-${d.id.slice(-6)}`,
-            issuing_authority: d.issuing_authority || "Transport Authority",
-            expiry_date: d.expiry_date || "2027-12-31",
-            verified: d.status === "approved",
-            file_url: `/api/operator/documents/download?document_id=${d.id}`,
-            notes: d.status === "rejected" ? `Rejected: ${d.rejection_reason}` : d.reviewer_notes || "Document filed in operator dossier",
-          }))
-        : buildComplianceDocuments(op.id, primaryReg);
-      const operatorDbAudits = dbAuditLogs
+      const documents: ComplianceDocument[] = opDbDocs.map((d) => ({
+        doc_type: d.doc_type,
+        title: d.title,
+        doc_number: d.doc_number || `DOC-${d.id.slice(-6)}`,
+        issuing_authority: d.issuing_authority || "Transport Authority",
+        expiry_date: d.expiry_date || "2027-12-31",
+        verified: d.status === "approved",
+        file_url: `/api/operator/documents/download?document_id=${d.id}`,
+        notes: d.status === "rejected" ? `Rejected: ${d.rejection_reason}` : d.reviewer_notes || "Document filed in operator dossier",
+      }));
+
+      const auditHistory: VerificationAuditEntry[] = dbAuditLogs
         .filter((l) => l.operator_id === op.id)
         .map((l) => ({
           id: l.id,
@@ -314,10 +197,6 @@ export async function GET(req: Request) {
           reason: l.decision_reason,
           notes: l.notes,
         }));
-
-      const auditHistory = operatorDbAudits.length > 0 
-        ? operatorDbAudits 
-        : inMemoryAuditLogs.filter((l) => l.operator_id === op.id);
 
       let status: "verified" | "pending" | "rejected" = "pending";
       if (op.verified === true) {
@@ -440,7 +319,19 @@ export async function POST(req: Request) {
       reason,
       notes,
     };
-    inMemoryAuditLogs.unshift(auditEntry);
+
+    await emitNotification({
+      recipient_user_id: operator_id,
+      recipient_role: "operator",
+      title: action === "approve" ? "Operator Account Verified" : "Verification Application Rejected",
+      message:
+        action === "approve"
+          ? "Your fleet partner account is now verified and authorized to submit quotations."
+          : `Your verification application was rejected: ${reason}`,
+      event_type: action === "approve" ? "operator_approved" : "operator_rejected",
+      entity_type: "profile",
+      entity_id: operator_id,
+    });
 
     return NextResponse.json({
       success: true,

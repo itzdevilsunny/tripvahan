@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { serverSupabase as supabase } from "@/lib/supabaseServer";
+import { emitNotification, emitNotifications, EmitNotificationInput } from "@/lib/notificationsServer";
 
 const BOOKING_SAFE_FIELDS = `
   id,
@@ -275,6 +276,43 @@ export async function POST(req: Request) {
         { error: rpcErr.message, code: rpcErr.code },
         { status: statusCode }
       );
+    }
+
+    // Best-effort real-time notifications for both traveller and operator
+    try {
+      const { data: quoteMeta } = await supabase
+        .from("quotations")
+        .select("operator_id")
+        .eq("id", quotation_id)
+        .maybeSingle();
+
+      const bookingCode = (rpcBooking as any)?.booking_code || "";
+      const bookingId = (rpcBooking as any)?.id || null;
+      const items: EmitNotificationInput[] = [
+        {
+          recipient_user_id: user.id,
+          recipient_role: "traveller",
+          title: "Booking Confirmed",
+          message: `Your booking${bookingCode ? ` ${bookingCode}` : ""} is confirmed with rate-lock guarantee.`,
+          event_type: "booking_confirmed",
+          entity_type: "booking",
+          entity_id: bookingId,
+        },
+      ];
+      if (quoteMeta?.operator_id) {
+        items.push({
+          recipient_user_id: quoteMeta.operator_id,
+          recipient_role: "operator",
+          title: "New Confirmed Booking",
+          message: `A traveller accepted your quotation${bookingCode ? ` (${bookingCode})` : ""}.`,
+          event_type: "booking_confirmed",
+          entity_type: "booking",
+          entity_id: bookingId,
+        });
+      }
+      await emitNotifications(items);
+    } catch {
+      // Notification emission is non-blocking after committed transaction
     }
 
     return NextResponse.json({ data: rpcBooking, database_synced: true, atomic: true }, { status: 201 });
@@ -688,6 +726,51 @@ export async function PATCH(req: Request) {
         );
       }
 
+      // Best-effort real-time notification on cancellation
+      try {
+        const recipients: Array<{
+          recipient_user_id: string;
+          recipient_role: "traveller" | "operator";
+          title: string;
+          message: string;
+          event_type: string;
+          entity_type: "booking";
+          entity_id: string;
+        }> = [];
+        if (existingBooking.traveler_id && existingBooking.traveler_id !== user.id) {
+          recipients.push({
+            recipient_user_id: existingBooking.traveler_id,
+            recipient_role: "traveller",
+            title: "Booking Cancelled",
+            message: `Booking ${id} has been cancelled.`,
+            event_type: "booking_cancelled",
+            entity_type: "booking",
+            entity_id: id,
+          });
+        }
+        if (existingBooking.quotation_id) {
+          const { data: q } = await supabase
+            .from("quotations")
+            .select("operator_id")
+            .eq("id", existingBooking.quotation_id)
+            .maybeSingle();
+          if (q?.operator_id && q.operator_id !== user.id) {
+            recipients.push({
+              recipient_user_id: q.operator_id,
+              recipient_role: "operator",
+              title: "Booking Cancelled",
+              message: `Booking ${id} was cancelled by the traveller.`,
+              event_type: "booking_cancelled",
+              entity_type: "booking",
+              entity_id: id,
+            });
+          }
+        }
+        if (recipients.length > 0) await emitNotifications(recipients);
+      } catch {
+        // non-blocking
+      }
+
       return NextResponse.json({
         data: rpcData,
         success: true,
@@ -749,6 +832,18 @@ export async function PATCH(req: Request) {
         } catch (cascadeErr) {
           console.warn("Cascade reset error during cancellation:", cascadeErr);
         }
+      }
+
+      if (existingBooking.traveler_id && existingBooking.traveler_id !== user.id) {
+        await emitNotification({
+          recipient_user_id: existingBooking.traveler_id,
+          recipient_role: "traveller",
+          title: `Booking ${journey_status}`,
+          message: `Your booking ${id} status changed to ${journey_status}.`,
+          event_type: "booking_status_updated",
+          entity_type: "booking",
+          entity_id: id,
+        });
       }
 
       return NextResponse.json({

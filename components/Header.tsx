@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { Car, LogIn, Bell } from "lucide-react";
+import React, { useState } from "react";
+import { Car, LogIn, Bell, CheckCheck } from "lucide-react";
 import { UserRole } from "@/lib/types";
 import { useAuth } from "@/lib/authContext";
+import { useRealtimeNotifications } from "@/lib/useRealtimeNotifications";
 import AuthModal from "./common/AuthModal";
 
 interface HeaderProps {
@@ -13,14 +14,44 @@ interface HeaderProps {
   unreadCount?: number;
 }
 
+function formatRelativeTime(iso: string): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 60) return "Just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+
 export default function Header({
   currentRole,
   onRoleChange,
-  unreadCount = 0,
+  unreadCount: externalUnreadCount = 0,
 }: HeaderProps) {
   const { user, profile } = useAuth();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+
+  const {
+    notifications,
+    unreadCount: liveUnreadCount,
+    loading: notificationsLoading,
+    error: notificationsError,
+    markAsRead,
+    markAllAsRead,
+    refresh,
+  } = useRealtimeNotifications();
+
+  const effectiveUnreadCount = user ? liveUnreadCount : externalUnreadCount;
+
+  const handleToggleNotifications = () => {
+    const next = !showNotifications;
+    setShowNotifications(next);
+    if (next && user) {
+      refresh();
+    }
+  };
 
   return (
     <>
@@ -93,39 +124,102 @@ export default function Header({
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setShowNotifications(!showNotifications)}
+                onClick={handleToggleNotifications}
                 aria-label="Notifications"
                 className="relative p-1.5 rounded-full text-[#718096] hover:text-[#172B2A] hover:bg-[#F7F8FA] transition-colors cursor-pointer"
               >
                 <Bell className="w-4 h-4" />
-                {unreadCount > 0 && (
-                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#075E54] ring-2 ring-white" />
+                {effectiveUnreadCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#075E54] text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
+                    {effectiveUnreadCount > 9 ? "9+" : effectiveUnreadCount}
+                  </span>
                 )}
               </button>
 
               {/* Notification Popover */}
               {showNotifications && (
-                <div className="absolute right-0 top-10 w-72 sm:w-80 bg-white rounded-2xl border border-[#E5EAF0] shadow-lg p-3.5 z-50 space-y-2.5 animate-in fade-in duration-150">
+                <div className="absolute right-0 top-10 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-[#E5EAF0] shadow-lg p-3.5 z-50 space-y-2.5 animate-in fade-in duration-150">
                   <div className="flex items-center justify-between border-b border-[#E5EAF0] pb-2">
-                    <span className="font-bold text-xs text-[#172B2A]">Notifications</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowNotifications(false)}
-                      className="text-[11px] text-[#718096] hover:text-[#172B2A] cursor-pointer"
-                    >
-                      Close
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-xs text-[#172B2A]">Notifications</span>
+                      {effectiveUnreadCount > 0 && (
+                        <span className="text-[10px] font-semibold bg-[#DDF7ED] text-[#075E54] px-1.5 py-0.5 rounded-full">
+                          {effectiveUnreadCount} new
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {user && effectiveUnreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={markAllAsRead}
+                          className="text-[11px] font-medium text-[#075E54] hover:underline flex items-center gap-1 cursor-pointer"
+                        >
+                          <CheckCheck className="w-3 h-3" />
+                          Mark all read
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowNotifications(false)}
+                        className="text-[11px] text-[#718096] hover:text-[#172B2A] cursor-pointer"
+                      >
+                        Close
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="py-6 text-center space-y-1.5">
-                    <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-                      <Bell className="w-4 h-4" />
+                  {notificationsError ? (
+                    <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
+                      {notificationsError}
                     </div>
-                    <p className="text-xs font-medium text-[#172B2A]">No new notifications</p>
-                    <p className="text-[11px] text-[#718096] max-w-[200px] mx-auto">
-                      You will receive alerts here when quotes, booking status changes, or trip updates occur.
-                    </p>
-                  </div>
+                  ) : notificationsLoading && notifications.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-[#718096]">
+                      Loading notifications...
+                    </div>
+                  ) : notifications.length === 0 ? (
+                    <div className="py-6 text-center space-y-1.5">
+                      <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                        <Bell className="w-4 h-4" />
+                      </div>
+                      <p className="text-xs font-medium text-[#172B2A]">No new notifications</p>
+                      <p className="text-[11px] text-[#718096] max-w-[220px] mx-auto">
+                        {user
+                          ? "You will receive live alerts here when quotes, booking status changes, or verification reviews occur."
+                          : "Sign in to receive live alerts for quotes, bookings, and compliance updates."}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="max-h-72 overflow-y-auto divide-y divide-[#E5EAF0]">
+                      {notifications.map((item) => {
+                        const isUnread = !item.read_at;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              if (isUnread) markAsRead(item.id);
+                            }}
+                            className={`w-full text-left py-2.5 px-2 rounded-lg transition-colors cursor-pointer ${
+                              isUnread ? "bg-[#F0FAF6] hover:bg-[#DDF7ED]/60" : "hover:bg-[#F7F8FA]"
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="text-xs font-semibold text-[#172B2A] leading-tight">
+                                {item.title}
+                              </span>
+                              <span className="text-[10px] text-[#718096] shrink-0">
+                                {formatRelativeTime(item.created_at)}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#4A5568] mt-0.5 leading-snug">
+                              {item.message}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

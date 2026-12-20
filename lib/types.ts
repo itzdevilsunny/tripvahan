@@ -189,3 +189,45 @@ export interface Booking {
   return_date?: string;
   created_at?: string;
 }
+
+export interface NotificationItem {
+  id: string;
+  recipient_user_id: string;
+  recipient_role?: UserRole | null;
+  title: string;
+  message: string;
+  event_type: string;
+  entity_type?: "trip_request" | "quotation" | "booking" | "operator_document" | "profile" | null;
+  entity_id?: string | null;
+  read_at?: string | null;
+  created_at: string;
+}
+
+export type TripSheetStatus =
+  | "unassigned"
+  | "assigned"
+  | "in_progress"
+  | "completed"
+  | "cancelled";
+
+export interface TripSheet {
+  id: string;
+  booking_id: string;
+  driver_name: string | null;
+  driver_phone: string | null;
+  driver_license_no: string | null;
+  assigned_at: string | null;
+  assigned_by: string | null;
+  trip_status: TripSheetStatus;
+  start_otp_verified_at: string | null;
+  end_otp_verified_at: string | null;
+  otp_attempts_start: number;
+  otp_attempts_end: number;
+  odometer_start_km: number | null;
+  odometer_end_km: number | null;
+  total_distance_km: number | null;
+  trip_notes: string | null;
+  start_otp?: string | null;
+  end_otp?: string | null;
+  updated_at: string;
+}

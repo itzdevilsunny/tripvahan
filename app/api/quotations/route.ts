@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { serverSupabase as supabase } from "@/lib/supabaseServer";
+import { emitNotification } from "@/lib/notificationsServer";
 
 export async function GET(req: Request) {
   try {
@@ -229,6 +230,29 @@ export async function POST(req: Request) {
       await supabase.rpc("increment_quotes_count", { target_trip_id: trip_request_id });
     } catch {
       // rpc optional
+    }
+
+    // Best-effort real-time notification to the trip's traveller
+    try {
+      const { data: tripMeta } = await supabase
+        .from("trip_requests")
+        .select("traveler_id, circuit_title, trip_code")
+        .eq("id", trip_request_id)
+        .maybeSingle();
+
+      if (tripMeta?.traveler_id) {
+        await emitNotification({
+          recipient_user_id: tripMeta.traveler_id,
+          recipient_role: "traveller",
+          title: "New Quotation Received",
+          message: `${newQuotation.operator_name} quoted ₹${Number(calculatedTotal).toLocaleString("en-IN")} for ${tripMeta.circuit_title || tripMeta.trip_code || "your trip"}.`,
+          event_type: "quote_submitted",
+          entity_type: "quotation",
+          entity_id: data.id,
+        });
+      }
+    } catch {
+      // non-blocking after quotation insert
     }
 
     return NextResponse.json({ data, database_synced: true }, { status: 201 });
