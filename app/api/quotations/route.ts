@@ -136,11 +136,11 @@ export async function POST(req: Request) {
     const passengerCount = Math.max(1, Number(travellers_count));
     const perPersonFare = Math.round(calculatedTotal / passengerCount);
 
-    // Verify vehicle ownership and capacity
+    // Verify vehicle ownership, bidding eligibility, and capacity
     try {
       const { data: vehicleRecord } = await supabase
         .from("vehicles")
-        .select("id, operator_id, seating_capacity, luggage_capacity, status")
+        .select("id, operator_id, seating_capacity, luggage_capacity, status, bidding_suspended, suspension_reason")
         .eq("id", vehicle_id)
         .maybeSingle();
 
@@ -153,7 +153,19 @@ export async function POST(req: Request) {
           );
         }
 
-        // 2. Capacity Validation Check
+        // 2. Fleet Bidding Suspension / Compliance Check
+        if (vehicleRecord.bidding_suspended === true) {
+          return NextResponse.json(
+            {
+              error: `Forbidden: Vehicle bidding is suspended due to expired compliance documents${
+                vehicleRecord.suspension_reason ? ` (${vehicleRecord.suspension_reason})` : ""
+              }. Renew and sync compliance documents to resume quoting.`,
+            },
+            { status: 403 }
+          );
+        }
+
+        // 3. Capacity Validation Check
         if (vehicleRecord.seating_capacity < passengerCount) {
           return NextResponse.json(
             {
@@ -164,7 +176,7 @@ export async function POST(req: Request) {
         }
       }
     } catch {
-      // Continue if table query fails
+      // Continue if table query fails (legacy schema compatibility)
     }
 
     // Prevent duplicate quote for the same vehicle on the same trip

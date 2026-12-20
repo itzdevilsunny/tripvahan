@@ -455,9 +455,19 @@ export default function PartnerHubView() {
                     </div>
                   </div>
 
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#DDF7ED] text-[#075E54] shrink-0">
-                    {v.status || "Active"}
-                  </span>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#DDF7ED] text-[#075E54]">
+                      {v.status || "Active"}
+                    </span>
+                    {v.bidding_suspended && (
+                      <span
+                        title={v.suspension_reason || "Expired compliance document"}
+                        className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200"
+                      >
+                        Bidding Suspended
+                      </span>
+                    )}
+                  </div>
                 </div>
               );
             })}
@@ -492,6 +502,13 @@ export default function PartnerHubView() {
                   </span>
                   <span className="block text-[11px] font-medium text-[#075E54]">
                     {b.journey_status}
+                  </span>
+                  <span className="block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F7F8FA] border border-[#E5EAF0] text-[#475569]">
+                    {b.payment_status === "fully_paid"
+                      ? "Fully Paid"
+                      : b.payment_status === "partially_paid"
+                      ? `Advance Paid · Bal ₹${Number(b.balance_due_inr ?? 0).toLocaleString("en-IN")}`
+                      : "Pending Advance"}
                   </span>
                   <button
                     type="button"

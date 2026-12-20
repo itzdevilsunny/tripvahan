@@ -8,6 +8,7 @@
     "start": "next start -H 0.0.0.0",
     "lint": "eslint .",
     "test": "node --test scripts/test-marketplace.js",
+    "test:expiry": "node scripts/test-document-expiry.js",
     "test:staging": "node scripts/test-staging-integration.js",
     "test:e2e": "node scripts/test-e2e-marketplace-lifecycle.js"
   },
