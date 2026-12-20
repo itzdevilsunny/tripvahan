@@ -24,6 +24,8 @@ import { useAuth } from "@/lib/authContext";
 import { useToast } from "@/components/common/ToastProvider";
 import { getVehicleImage } from "@/lib/mediaAssets";
 import BookingVoucherModal from "./BookingVoucherModal";
+import BookingPaymentModal from "./BookingPaymentModal";
+import BookingReviewModal from "./BookingReviewModal";
 
 interface BookingsViewProps {
   onPlanNewTrip: () => void;
@@ -38,6 +40,8 @@ export default function BookingsView({ onPlanNewTrip }: BookingsViewProps) {
   const [isCancelling, setIsCancelling] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [selectedVoucherBooking, setSelectedVoucherBooking] = useState<Booking | null>(null);
+  const [selectedPaymentBooking, setSelectedPaymentBooking] = useState<Booking | null>(null);
+  const [selectedReviewBooking, setSelectedReviewBooking] = useState<Booking | null>(null);
 
   const loadBookings = async () => {
     setLoading(true);
@@ -253,7 +257,29 @@ export default function BookingsView({ onPlanNewTrip }: BookingsViewProps) {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {b.journey_status === "Completed" && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedReviewBooking(b)}
+                        className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-medium transition-colors cursor-pointer"
+                      >
+                        Leave Verified Review
+                      </button>
+                    )}
+                    {b.journey_status !== "Cancelled" && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPaymentBooking(b)}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#075E54] hover:bg-[#064e46] text-white text-xs font-medium transition-colors cursor-pointer"
+                      >
+                        {b.payment_status === "fully_paid"
+                          ? "Paid · Ledger"
+                          : b.payment_status === "partially_paid"
+                          ? "Settle Balance"
+                          : "Pay Advance (20%)"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setSelectedVoucherBooking(b)}
@@ -323,6 +349,24 @@ export default function BookingsView({ onPlanNewTrip }: BookingsViewProps) {
         <BookingVoucherModal
           booking={selectedVoucherBooking}
           onClose={() => setSelectedVoucherBooking(null)}
+        />
+      )}
+
+      {/* Advance Payment & Balance Tracking Modal */}
+      {selectedPaymentBooking && (
+        <BookingPaymentModal
+          booking={selectedPaymentBooking}
+          onClose={() => setSelectedPaymentBooking(null)}
+          onUpdated={loadBookings}
+        />
+      )}
+
+      {/* Post-Trip Verified Review Modal (Completed Bookings Only) */}
+      {selectedReviewBooking && (
+        <BookingReviewModal
+          booking={selectedReviewBooking}
+          onClose={() => setSelectedReviewBooking(null)}
+          onSubmitted={loadBookings}
         />
       )}
     </div>
