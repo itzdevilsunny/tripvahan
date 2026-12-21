@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
-import { Car, LogIn, Bell, CheckCheck } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Car, LogIn, Bell, CheckCheck, Settings } from "lucide-react";
 import { UserRole } from "@/lib/types";
 import { useAuth } from "@/lib/authContext";
 import { useRealtimeNotifications } from "@/lib/useRealtimeNotifications";
 import AuthModal from "./common/AuthModal";
+import SettingsModal from "./common/SettingsModal";
 
 interface HeaderProps {
   currentRole: UserRole;
@@ -31,7 +32,11 @@ export default function Header({
 }: HeaderProps) {
   const { user, profile } = useAuth();
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+
+  // Notification bell is visible strictly to authenticated Admin accounts
+  const isAdminAccount = Boolean(user && profile?.role === "admin");
 
   const {
     notifications,
@@ -41,14 +46,21 @@ export default function Header({
     markAsRead,
     markAllAsRead,
     refresh,
-  } = useRealtimeNotifications();
+  } = useRealtimeNotifications({ enabled: isAdminAccount });
 
-  const effectiveUnreadCount = user ? liveUnreadCount : externalUnreadCount;
+  useEffect(() => {
+    if (!isAdminAccount && showNotifications) {
+      setShowNotifications(false);
+    }
+  }, [isAdminAccount, showNotifications]);
+
+  const effectiveUnreadCount = isAdminAccount ? liveUnreadCount : externalUnreadCount;
 
   const handleToggleNotifications = () => {
+    if (!isAdminAccount) return;
     const next = !showNotifications;
     setShowNotifications(next);
-    if (next && user) {
+    if (next) {
       refresh();
     }
   };
@@ -58,20 +70,24 @@ export default function Header({
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E5EAF0] shadow-xs transition-all">
         <div className="max-w-xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
           {/* Brand / Logo */}
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="w-8 h-8 rounded-lg bg-[#075E54] flex items-center justify-center text-white shadow-xs">
+          <div className="flex items-center gap-2 shrink-0 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-[#075E54] flex items-center justify-center text-white shadow-xs shrink-0">
               <Car className="w-4 h-4 stroke-[2.2]" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5 leading-tight">
                 <span className="font-bold text-[#172B2A] tracking-tight text-base sm:text-lg">
                   Tripvahan
                 </span>
                 <span className="text-[9px] font-semibold bg-[#DDF7ED] text-[#075E54] px-1.5 py-0.5 rounded-full uppercase tracking-wider">
-                  Verified
+                  {currentRole === "operator"
+                    ? "Partner"
+                    : currentRole === "admin"
+                    ? "Admin"
+                    : "Verified"}
                 </span>
               </div>
-              <p className="text-[10px] text-[#718096] font-medium tracking-tight">
+              <p className="text-[10px] text-[#718096] font-medium tracking-tight truncate">
                 {currentRole === "operator"
                   ? "Fleet Partner Console"
                   : currentRole === "admin"
@@ -81,167 +97,147 @@ export default function Header({
             </div>
           </div>
 
-          {/* Three-Sided Platform Toggle Switcher (Traveler vs Partner vs Admin) */}
-          <div className="flex items-center bg-[#F7F8FA] p-0.5 sm:p-1 rounded-full border border-[#E5EAF0] shadow-inner">
-            <button
-              type="button"
-              onClick={() => onRoleChange("traveller")}
-              className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-medium transition-all duration-200 cursor-pointer ${
-                currentRole === "traveller"
-                  ? "bg-white text-[#172B2A] shadow-xs font-semibold"
-                  : "text-[#718096] hover:text-[#172B2A]"
-              }`}
-            >
-              Traveller
-            </button>
-            <button
-              type="button"
-              onClick={() => onRoleChange("operator")}
-              className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-medium transition-all duration-200 flex items-center gap-1 cursor-pointer ${
-                currentRole === "operator"
-                  ? "bg-[#075E54] text-white shadow-xs font-semibold"
-                  : "text-[#718096] hover:text-[#172B2A]"
-              }`}
-            >
-              Partner
-            </button>
-            <button
-              type="button"
-              onClick={() => onRoleChange("admin")}
-              className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-medium transition-all duration-200 flex items-center gap-1 cursor-pointer ${
-                currentRole === "admin"
-                  ? "bg-[#172B2A] text-[#DDF7ED] shadow-xs font-bold border border-emerald-800"
-                  : "text-[#718096] hover:text-[#172B2A]"
-              }`}
-            >
-              Admin
-            </button>
-          </div>
+          {/* Right side controls: Admin Notification Bell, Settings, Auth / Profile */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Admin-Only Notification Bell */}
+            {isAdminAccount && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={handleToggleNotifications}
+                  aria-label="Notifications"
+                  className="relative p-1.5 rounded-full text-[#718096] hover:text-[#172B2A] hover:bg-[#F7F8FA] transition-colors cursor-pointer"
+                >
+                  <Bell className="w-4 h-4" />
+                  {effectiveUnreadCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#075E54] text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
+                      {effectiveUnreadCount > 9 ? "9+" : effectiveUnreadCount}
+                    </span>
+                  )}
+                </button>
 
-          {/* Right side controls: Notification Bell & Auth / Profile */}
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Notification Bell */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={handleToggleNotifications}
-                aria-label="Notifications"
-                className="relative p-1.5 rounded-full text-[#718096] hover:text-[#172B2A] hover:bg-[#F7F8FA] transition-colors cursor-pointer"
-              >
-                <Bell className="w-4 h-4" />
-                {effectiveUnreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#075E54] text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
-                    {effectiveUnreadCount > 9 ? "9+" : effectiveUnreadCount}
-                  </span>
-                )}
-              </button>
-
-              {/* Notification Popover */}
-              {showNotifications && (
-                <div className="absolute right-0 top-10 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-[#E5EAF0] shadow-lg p-3.5 z-50 space-y-2.5 animate-in fade-in duration-150">
-                  <div className="flex items-center justify-between border-b border-[#E5EAF0] pb-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs text-[#172B2A]">Notifications</span>
-                      {effectiveUnreadCount > 0 && (
-                        <span className="text-[10px] font-semibold bg-[#DDF7ED] text-[#075E54] px-1.5 py-0.5 rounded-full">
-                          {effectiveUnreadCount} new
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {user && effectiveUnreadCount > 0 && (
+                {/* Notification Popover */}
+                {showNotifications && (
+                  <div className="absolute right-0 top-10 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-[#E5EAF0] shadow-lg p-3.5 z-50 space-y-2.5 animate-in fade-in duration-150">
+                    <div className="flex items-center justify-between border-b border-[#E5EAF0] pb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-xs text-[#172B2A]">Notifications</span>
+                        {effectiveUnreadCount > 0 && (
+                          <span className="text-[10px] font-semibold bg-[#DDF7ED] text-[#075E54] px-1.5 py-0.5 rounded-full">
+                            {effectiveUnreadCount} new
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {effectiveUnreadCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={markAllAsRead}
+                            className="text-[11px] font-medium text-[#075E54] hover:underline flex items-center gap-1 cursor-pointer"
+                          >
+                            <CheckCheck className="w-3 h-3" />
+                            Mark all read
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={markAllAsRead}
-                          className="text-[11px] font-medium text-[#075E54] hover:underline flex items-center gap-1 cursor-pointer"
+                          onClick={() => setShowNotifications(false)}
+                          className="text-[11px] text-[#718096] hover:text-[#172B2A] cursor-pointer"
                         >
-                          <CheckCheck className="w-3 h-3" />
-                          Mark all read
+                          Close
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setShowNotifications(false)}
-                        className="text-[11px] text-[#718096] hover:text-[#172B2A] cursor-pointer"
-                      >
-                        Close
-                      </button>
-                    </div>
-                  </div>
-
-                  {notificationsError ? (
-                    <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
-                      {notificationsError}
-                    </div>
-                  ) : notificationsLoading && notifications.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-[#718096]">
-                      Loading notifications...
-                    </div>
-                  ) : notifications.length === 0 ? (
-                    <div className="py-6 text-center space-y-1.5">
-                      <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-                        <Bell className="w-4 h-4" />
                       </div>
-                      <p className="text-xs font-medium text-[#172B2A]">No new notifications</p>
-                      <p className="text-[11px] text-[#718096] max-w-[220px] mx-auto">
-                        {user
-                          ? "You will receive live alerts here when quotes, booking status changes, or verification reviews occur."
-                          : "Sign in to receive live alerts for quotes, bookings, and compliance updates."}
-                      </p>
                     </div>
-                  ) : (
-                    <div className="max-h-72 overflow-y-auto divide-y divide-[#E5EAF0]">
-                      {notifications.map((item) => {
-                        const isUnread = !item.read_at;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              if (isUnread) markAsRead(item.id);
-                            }}
-                            className={`w-full text-left py-2.5 px-2 rounded-lg transition-colors cursor-pointer ${
-                              isUnread ? "bg-[#F0FAF6] hover:bg-[#DDF7ED]/60" : "hover:bg-[#F7F8FA]"
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <span className="text-xs font-semibold text-[#172B2A] leading-tight">
-                                {item.title}
-                              </span>
-                              <span className="text-[10px] text-[#718096] shrink-0">
-                                {formatRelativeTime(item.created_at)}
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-[#4A5568] mt-0.5 leading-snug">
-                              {item.message}
-                            </p>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+
+                    {notificationsError ? (
+                      <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
+                        {notificationsError}
+                      </div>
+                    ) : notificationsLoading && notifications.length === 0 ? (
+                      <div className="py-6 text-center text-xs text-[#718096]">
+                        Loading notifications...
+                      </div>
+                    ) : notifications.length === 0 ? (
+                      <div className="py-6 text-center space-y-1.5">
+                        <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                          <Bell className="w-4 h-4" />
+                        </div>
+                        <p className="text-xs font-medium text-[#172B2A]">No new notifications</p>
+                        <p className="text-[11px] text-[#718096] max-w-[220px] mx-auto">
+                          You will receive live compliance, verification, and platform alerts here.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="max-h-72 overflow-y-auto divide-y divide-[#E5EAF0]">
+                        {notifications.map((item) => {
+                          const isUnread = !item.read_at;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => {
+                                if (isUnread) markAsRead(item.id);
+                              }}
+                              className={`w-full text-left py-2.5 px-2 rounded-lg transition-colors cursor-pointer ${
+                                isUnread ? "bg-[#F0FAF6] hover:bg-[#DDF7ED]/60" : "hover:bg-[#F7F8FA]"
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="text-xs font-semibold text-[#172B2A] leading-tight">
+                                  {item.title}
+                                </span>
+                                <span className="text-[10px] text-[#718096] shrink-0">
+                                  {formatRelativeTime(item.created_at)}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-[#4A5568] mt-0.5 leading-snug">
+                                {item.message}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Settings button (hosts Workspace View / Role switcher) */}
+            <button
+              type="button"
+              onClick={() => setShowSettingsModal(true)}
+              aria-label="Settings"
+              title="Settings & Workspace View"
+              className="p-1.5 rounded-full text-[#718096] hover:text-[#172B2A] hover:bg-[#F7F8FA] transition-colors cursor-pointer"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
 
             {/* Auth trigger / Avatar */}
             {user ? (
               <button
                 type="button"
                 onClick={() => setShowAuthModal(true)}
-                className="w-8 h-8 rounded-full bg-[#075E54] text-white flex items-center justify-center font-semibold text-xs shadow-xs hover:ring-2 hover:ring-[#075E54]/20 transition-all cursor-pointer"
+                className="flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-[#F7F8FA] border border-[#E5EAF0] hover:border-[#075E54]/40 transition-all cursor-pointer"
                 title={`${profile?.full_name || user.email} (Click to manage account)`}
               >
-                {profile?.full_name?.charAt(0) || user.email?.charAt(0).toUpperCase() || "U"}
+                <span className="w-6 h-6 rounded-full bg-[#075E54] text-white flex items-center justify-center font-semibold text-[11px]">
+                  {profile?.full_name?.charAt(0) || user.email?.charAt(0).toUpperCase() || "U"}
+                </span>
+                <span className="text-[11px] font-semibold text-[#172B2A] max-w-[84px] truncate hidden sm:inline">
+                  {profile?.full_name?.split(" ")[0] || "Account"}
+                </span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => setShowAuthModal(true)}
-                className="w-8 h-8 rounded-full bg-[#E5EAF0] text-[#172B2A] hover:bg-[#DDF7ED] hover:text-[#075E54] flex items-center justify-center font-semibold text-xs transition-colors cursor-pointer"
+                className="h-8 px-3 rounded-full bg-[#075E54] hover:bg-[#064e46] text-white flex items-center justify-center gap-1.5 font-semibold text-xs shadow-xs transition-colors cursor-pointer"
                 title="Sign In"
               >
                 <LogIn className="w-3.5 h-3.5" />
+                <span>Sign In</span>
               </button>
             )}
           </div>
@@ -250,6 +246,15 @@ export default function Header({
 
       {/* Auth Modal */}
       <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
+
+      {/* Settings Modal (contains moved Traveller / Partner / Admin workspace switcher) */}
+      <SettingsModal
+        isOpen={showSettingsModal}
+        onClose={() => setShowSettingsModal(false)}
+        currentRole={currentRole}
+        onRoleChange={onRoleChange}
+        onOpenAuth={() => setShowAuthModal(true)}
+      />
     </>
   );
 }

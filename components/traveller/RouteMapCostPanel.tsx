@@ -2,8 +2,14 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { AlertTriangle, Clock, MapPin, RefreshCw, Route } from "lucide-react";
+import { AlertTriangle, ArrowRight, Clock, MapPin, RefreshCw, Route, Sparkles } from "lucide-react";
 import { useToast } from "@/components/common/ToastProvider";
+import {
+  PARTNER_RATE_CARDS,
+  VehicleRateCard,
+  estimatePartnerCost,
+  inferVehicleTier,
+} from "@/lib/routeUtils";
 
 const LeafletMapInner = dynamic(() => import("./LeafletMapInner"), {
   ssr: false,
@@ -14,35 +20,37 @@ const LeafletMapInner = dynamic(() => import("./LeafletMapInner"), {
   ),
 });
 
-interface RouteEstimateData {
+export interface RouteLeg {
+  from: string;
+  to: string;
+  distance_km: number;
+  duration_hours: number;
+  formatted_duration: string;
+}
+
+export interface RouteStopInfo {
+  name: string;
+  coords: [number, number];
+  display_name?: string;
+  leg_distance_km?: number;
+  distance_from_pickup_km?: number;
+  leg_duration?: string;
+}
+
+export interface RouteEstimateData {
   distance_km: number | null;
   duration_hours: number | null;
   formatted_duration: string | null;
   origin_coords: [number, number] | null;
   destination_coords: [number, number] | null;
-  stop_coords: Array<{ name: string; coords: [number, number]; display_name?: string }>;
+  stop_coords: RouteStopInfo[];
+  unresolved_stops?: string[];
+  legs?: RouteLeg[];
+  recommended_stop_order?: string[];
+  is_order_recommended?: boolean;
   geometry: Array<[number, number]>;
   source: "osrm_routing" | "haversine_estimate" | "geocoding_unresolved";
   message?: string;
-}
-
-interface VehicleTierRate {
-  label: string;
-  ratePerKm: number;
-  driverAllowancePerDay: number;
-  tollFactorPerKm: number;
-}
-
-const VEHICLE_RATES: Record<string, VehicleTierRate> = {
-  sedan: { label: "Sedan (Dzire / Etios)", ratePerKm: 13, driverAllowancePerDay: 400, tollFactorPerKm: 1.4 },
-  suv: { label: "SUV (Innova Crysta)", ratePerKm: 19, driverAllowancePerDay: 500, tollFactorPerKm: 1.7 },
-  tempo: { label: "Tempo Traveller (12-17S)", ratePerKm: 28, driverAllowancePerDay: 700, tollFactorPerKm: 2.3 },
-};
-
-function parseTripDays(duration: string): number {
-  const match = String(duration || "").match(/(\d+)\s*day/i);
-  if (match) return Math.max(1, Number(match[1]));
-  return 1;
 }
 
 interface RouteMapCostPanelProps {
@@ -51,7 +59,10 @@ interface RouteMapCostPanelProps {
   stops: string[];
   duration: string;
   circuitType: string;
-  onDistanceResolved?: (distanceKm: number) => void;
+  totalPax?: number;
+  totalBags?: number;
+  onDistanceResolved?: (distanceKm: number, oneWayKm: number, data: RouteEstimateData) => void;
+  onApplyRecommendedOrder?: (orderedStops: string[]) => void;
 }
 
 export default function RouteMapCostPanel({
@@ -60,13 +71,23 @@ export default function RouteMapCostPanel({
   stops,
   duration,
   circuitType,
+  totalPax = 4,
+  totalBags = 4,
   onDistanceResolved,
+  onApplyRecommendedOrder,
 }: RouteMapCostPanelProps) {
   const { showToast } = useToast();
   const [estimate, setEstimate] = useState<RouteEstimateData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [tier, setTier] = useState<keyof typeof VEHICLE_RATES>("suv");
+
+  const recommendedTier = inferVehicleTier(totalPax, totalBags);
+  const [selectedTier, setSelectedTier] = useState<VehicleRateCard["id"]>(recommendedTier);
+
+  // Sync default tier when group size/luggage moves into a larger vehicle class
+  useEffect(() => {
+    setSelectedTier(recommendedTier);
+  }, [recommendedTier]);
 
   const stopsKey = stops.join("|");
 
@@ -80,20 +101,35 @@ export default function RouteMapCostPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ origin, destination, stops }),
       });
-      const json = await res.json();
+
+      const rawText = await res.text();
+      let json: any = null;
+      try {
+        json = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        throw new Error(
+          res.ok
+            ? "Routing service returned an unexpected response."
+            : `Routing service error (HTTP ${res.status}). Please retry in a moment.`
+        );
+      }
+
       if (!res.ok) {
-        const msg = json.error || "Failed to calculate route estimate";
+        const msg = json?.message || json?.error || `Failed to calculate route estimate (HTTP ${res.status})`;
         setError(msg);
         setEstimate(null);
         showToast(msg, "error");
         return;
       }
-      setEstimate(json as RouteEstimateData);
-      if (json.source === "geocoding_unresolved") {
-        setError(json.message || "Could not resolve coordinates for one or more locations.");
-      } else if (typeof json.distance_km === "number" && json.distance_km > 0) {
+
+      const data = json as RouteEstimateData;
+      setEstimate(data);
+      if (data.source === "geocoding_unresolved") {
+        setError(data.message || "Could not resolve coordinates for one or more locations.");
+      } else if (typeof data.distance_km === "number" && data.distance_km > 0) {
         const isRoundTrip = /round|circuit|multi/i.test(circuitType);
-        onDistanceResolved?.(isRoundTrip ? json.distance_km * 2 : json.distance_km);
+        const totalKm = isRoundTrip ? data.distance_km * 2 : data.distance_km;
+        onDistanceResolved?.(totalKm, data.distance_km, data);
       }
     } catch (err: any) {
       const msg = err?.message || "Routing service unreachable";
@@ -114,31 +150,19 @@ export default function RouteMapCostPanel({
 
   const costBreakdown = useMemo(() => {
     if (!estimate || !estimate.distance_km) return null;
-    const rate = VEHICLE_RATES[tier];
-    const days = parseTripDays(duration);
-    const isRoundTrip = /round|circuit|multi/i.test(circuitType);
-    const actualKm = isRoundTrip ? estimate.distance_km * 2 : estimate.distance_km;
-    const minBillableKm = days * 250;
-    const billableKm = Math.max(actualKm, minBillableKm);
-
-    const fuelAndVehicle = Math.round(billableKm * rate.ratePerKm);
-    const driverAllowance = Math.round(days * rate.driverAllowancePerDay);
-    const estimatedTolls = Math.round(actualKm * rate.tollFactorPerKm);
-    const total = fuelAndVehicle + driverAllowance + estimatedTolls;
-
-    return {
-      days,
-      actualKm,
-      billableKm,
-      fuelAndVehicle,
-      driverAllowance,
-      estimatedTolls,
-      total,
-      rateLabel: rate.label,
-    };
-  }, [estimate, tier, duration, circuitType]);
+    return estimatePartnerCost({
+      oneWayDistanceKm: estimate.distance_km,
+      duration,
+      circuitType,
+      tier: selectedTier,
+    });
+  }, [estimate, selectedTier, duration, circuitType]);
 
   const hasCoords = Boolean(estimate?.origin_coords && estimate?.destination_coords);
+  const isRoundTrip = /round|circuit|multi/i.test(circuitType);
+
+  const visibleTiers: VehicleRateCard["id"][] =
+    recommendedTier === "coach" ? ["suv", "tempo", "coach"] : ["sedan", "suv", "tempo"];
 
   return (
     <div className="bg-white rounded-2xl border border-[#E5EAF0] p-4 shadow-xs space-y-3">
@@ -149,11 +173,11 @@ export default function RouteMapCostPanel({
           </div>
           <div>
             <h4 className="text-sm font-bold text-[#172B2A] leading-tight">
-              Interactive Route Map &amp; Cost Estimate
+              Interactive Route Map &amp; Fare Estimate
             </h4>
             <p className="text-[11px] text-[#718096]">
               {estimate?.source === "osrm_routing"
-                ? "Live OpenStreetMap + OSRM road geometry"
+                ? "Live OpenStreetMap + OSRM road directions"
                 : estimate?.source === "haversine_estimate"
                 ? "OSRM unreachable — showing road-adjusted straight-line estimate"
                 : "Powered by OpenStreetMap / Nominatim"}
@@ -178,6 +202,41 @@ export default function RouteMapCostPanel({
         </div>
       )}
 
+      {estimate?.unresolved_stops && estimate.unresolved_stops.length > 0 && (
+        <div className="flex items-start gap-2 p-2.5 rounded-xl bg-slate-50 border border-[#E5EAF0] text-[11px] text-[#475569]">
+          <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600" />
+          <span>
+            Could not pin on map: <strong>{estimate.unresolved_stops.join(", ")}</strong>. Try adding the city or state name.
+          </span>
+        </div>
+      )}
+
+      {/* Stop Ordering Optimization Suggestion */}
+      {estimate &&
+        estimate.is_order_recommended === false &&
+        Array.isArray(estimate.recommended_stop_order) &&
+        estimate.recommended_stop_order.length > 1 &&
+        onApplyRecommendedOrder && (
+          <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#F0FAF6] border border-[#075E54]/25 text-xs">
+            <div className="flex items-start gap-2 min-w-0">
+              <Sparkles className="w-4 h-4 text-[#075E54] shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="font-semibold text-[#075E54]">Smarter stop order available</p>
+                <p className="text-[11px] text-[#475569] truncate">
+                  {origin} → {estimate.recommended_stop_order.join(" → ")} → {destination}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onApplyRecommendedOrder(estimate.recommended_stop_order!)}
+              className="px-2.5 py-1.5 rounded-lg bg-[#075E54] hover:bg-[#064e46] text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+            >
+              Reorder
+            </button>
+          </div>
+        )}
+
       {hasCoords ? (
         <LeafletMapInner
           originCoords={estimate!.origin_coords}
@@ -186,6 +245,7 @@ export default function RouteMapCostPanel({
           geometry={estimate!.geometry || []}
           originLabel={origin}
           destinationLabel={destination}
+          totalDistanceKm={estimate?.distance_km}
         />
       ) : (
         <div className="w-full h-40 rounded-2xl bg-[#F7F8FA] border border-dashed border-[#CBD5E1] flex flex-col items-center justify-center text-center px-4 gap-1.5">
@@ -203,8 +263,13 @@ export default function RouteMapCostPanel({
       {estimate?.distance_km ? (
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div className="p-2.5 rounded-xl bg-[#F7F8FA] border border-[#E5EAF0]">
-            <span className="text-[10px] text-[#718096] block">Estimated Road Distance</span>
-            <span className="font-bold text-[#172B2A]">{estimate.distance_km} km (one-way)</span>
+            <span className="text-[10px] text-[#718096] block">
+              {isRoundTrip ? "Route Distance (One-Way / Circuit)" : "Verified Road Distance"}
+            </span>
+            <span className="font-bold text-[#172B2A]">
+              {estimate.distance_km} km
+              {isRoundTrip ? ` (≈ ${estimate.distance_km * 2} km round)` : ""}
+            </span>
           </div>
           <div className="p-2.5 rounded-xl bg-[#F7F8FA] border border-[#E5EAF0]">
             <span className="text-[10px] text-[#718096] flex items-center gap-1">
@@ -215,55 +280,89 @@ export default function RouteMapCostPanel({
         </div>
       ) : null}
 
-      {/* Vehicle Tier Selector + Live Cost Breakdown */}
+      {/* Leg-by-Leg Breakdown */}
+      {estimate?.legs && estimate.legs.length > 0 && (
+        <div className="space-y-1.5 pt-0.5">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#718096]">
+            Leg-by-Leg Distances
+          </p>
+          <div className="space-y-1">
+            {estimate.legs.map((leg, idx) => (
+              <div
+                key={`${leg.from}-${leg.to}-${idx}`}
+                className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#F7F8FA] border border-[#E5EAF0] text-[11px]"
+              >
+                <div className="flex items-center gap-1.5 min-w-0 text-[#172B2A] font-medium">
+                  <span className="truncate">{leg.from}</span>
+                  <ArrowRight className="w-3 h-3 text-[#718096] shrink-0" />
+                  <span className="truncate">{leg.to}</span>
+                </div>
+                <span className="font-semibold text-[#075E54] shrink-0">
+                  {leg.distance_km} km · {leg.formatted_duration}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Vehicle Tier Selector + Partner Rate Card Breakdown */}
       <div className="space-y-2.5 pt-1">
         <div className="flex flex-wrap gap-1.5">
-          {(Object.keys(VEHICLE_RATES) as Array<keyof typeof VEHICLE_RATES>).map((key) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTier(key)}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
-                tier === key
-                  ? "bg-[#075E54] text-white border-[#075E54]"
-                  : "bg-white text-[#475569] border-[#E5EAF0] hover:border-[#075E54]/40"
-              }`}
-            >
-              {VEHICLE_RATES[key].label}
-            </button>
-          ))}
+          {visibleTiers.map((key) => {
+            const card = PARTNER_RATE_CARDS[key];
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setSelectedTier(key)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                  selectedTier === key
+                    ? "bg-[#075E54] text-white border-[#075E54]"
+                    : "bg-white text-[#475569] border-[#E5EAF0] hover:border-[#075E54]/40"
+                }`}
+              >
+                {card.label} · ₹{card.ratePerKm}/km
+              </button>
+            );
+          })}
         </div>
 
         {costBreakdown ? (
           <div className="p-3 rounded-xl bg-[#F0FAF6] border border-[#075E54]/20 space-y-1.5 text-xs">
             <div className="flex justify-between text-[#475569]">
               <span>
-                Vehicle &amp; Fuel ({costBreakdown.billableKm} billable km)
+                Vehicle &amp; Fuel ({costBreakdown.billableKm} billable km × ₹{costBreakdown.rateCard.ratePerKm})
               </span>
               <span className="font-semibold text-[#172B2A]">
                 ₹{costBreakdown.fuelAndVehicle.toLocaleString("en-IN")}
               </span>
             </div>
             <div className="flex justify-between text-[#475569]">
-              <span>Driver &amp; Night-Halt Allowance ({costBreakdown.days} day{costBreakdown.days > 1 ? "s" : ""})</span>
+              <span>
+                Driver &amp; Night-Halt Allowance ({costBreakdown.days} day{costBreakdown.days > 1 ? "s" : ""})
+              </span>
               <span className="font-semibold text-[#172B2A]">
                 ₹{costBreakdown.driverAllowance.toLocaleString("en-IN")}
               </span>
             </div>
             <div className="flex justify-between text-[#475569]">
-              <span>Estimated Tolls &amp; State Permits</span>
+              <span>Estimated FASTag Tolls &amp; State Permits</span>
               <span className="font-semibold text-[#172B2A]">
                 ₹{costBreakdown.estimatedTolls.toLocaleString("en-IN")}
               </span>
             </div>
             <div className="flex justify-between pt-2 border-t border-[#075E54]/20 text-sm font-bold text-[#075E54]">
-              <span>Total Estimated Trip Cost</span>
+              <span>Estimated Partner Fare</span>
               <span>₹{costBreakdown.total.toLocaleString("en-IN")}</span>
             </div>
+            <p className="text-[10px] text-[#475569]">
+              Typical verified fleet quotes: ₹{costBreakdown.rangeMin.toLocaleString("en-IN")} – ₹{costBreakdown.rangeMax.toLocaleString("en-IN")} (min {costBreakdown.rateCard.minKmPerDay} km/day standard).
+            </p>
           </div>
         ) : (
           <p className="text-[11px] text-[#718096]">
-            Cost breakdown will appear once route distance is verified.
+            Partner rate-card breakdown will appear once route distance is verified.
           </p>
         )}
       </div>

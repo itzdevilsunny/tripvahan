@@ -119,7 +119,11 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                     <p className="text-xs text-[#718096]">{user.email}</p>
                     <div className="mt-1 flex items-center gap-1.5">
                       <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#DDF7ED] text-[#075E54] uppercase">
-                        {role === "operator" ? "Commercial Fleet Partner" : "Traveller"}
+                        {(profile?.role || role) === "operator"
+                          ? "Commercial Fleet Partner"
+                          : (profile?.role || role) === "admin"
+                          ? "Platform Admin"
+                          : "Traveller"}
                       </span>
                       {profile?.operator_name && (
                         <span className="text-[11px] font-medium text-[#718096]">

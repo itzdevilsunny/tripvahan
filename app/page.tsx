@@ -59,6 +59,15 @@ export default function Home() {
   useEffect(() => {
     if (authRole) {
       setRole(authRole);
+      if (authRole === "operator") {
+        setCurrentTab((prev) =>
+          prev === "plan" || prev === "offers" ? "requests" : prev
+        );
+      } else if (authRole === "traveller") {
+        setCurrentTab((prev) =>
+          prev === "requests" || prev === "partner_hub" ? "offers" : prev
+        );
+      }
     }
   }, [authRole]);
 
@@ -71,7 +80,7 @@ export default function Home() {
         setCurrentTab("offers");
       }
     } else if (newRole === "operator") {
-      if (currentTab === "plan" || currentTab === "offers" || currentTab === "bookings") {
+      if (currentTab === "plan" || currentTab === "offers") {
         setCurrentTab("requests");
       }
     }
@@ -126,7 +135,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-[#F7F8FA] flex flex-col text-[#172B2A] selection:bg-[#DDF7ED] selection:text-[#075E54]">
-      {/* Sticky Header with Two-Sided Switcher & Auth */}
+      {/* Sticky Header with Admin-only Notifications, Settings & Auth */}
       <Header
         currentRole={role}
         onRoleChange={handleRoleChange}

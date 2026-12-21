@@ -4,13 +4,32 @@ import React, { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
+export interface LeafletStopMarker {
+  name: string;
+  coords: [number, number];
+  distance_from_pickup_km?: number;
+  leg_distance_km?: number;
+  leg_duration?: string;
+}
+
 export interface LeafletMapInnerProps {
   originCoords: [number, number] | null;
   destinationCoords: [number, number] | null;
-  stopCoords: Array<{ name: string; coords: [number, number] }>;
+  stopCoords: LeafletStopMarker[];
   geometry: Array<[number, number]>;
   originLabel: string;
   destinationLabel: string;
+  totalDistanceKm?: number | null;
+}
+
+function createPinIcon(label: string, bg: string, border: string) {
+  return L.divIcon({
+    className: "tripvahan-map-pin",
+    html: `<div style="width:26px;height:26px;border-radius:9999px;background:${bg};color:#fff;border:2.5px solid ${border};box-shadow:0 2px 6px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;font-family:system-ui,sans-serif;">${label}</div>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+    popupAnchor: [0, -14],
+  });
 }
 
 export default function LeafletMapInner({
@@ -20,6 +39,7 @@ export default function LeafletMapInner({
   geometry,
   originLabel,
   destinationLabel,
+  totalDistanceKm,
 }: LeafletMapInnerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -43,7 +63,12 @@ export default function LeafletMapInner({
     layerGroupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
+    const timer = setTimeout(() => {
+      map.invalidateSize();
+    }, 150);
+
     return () => {
+      clearTimeout(timer);
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
@@ -60,40 +85,40 @@ export default function LeafletMapInner({
     const boundsPoints: Array<[number, number]> = [];
 
     if (originCoords) {
-      L.circleMarker(originCoords, {
-        radius: 8,
-        color: "#075E54",
-        fillColor: "#075E54",
-        fillOpacity: 1,
-        weight: 2,
+      L.marker(originCoords, {
+        icon: createPinIcon("P", "#075E54", "#ffffff"),
       })
-        .bindPopup(`<strong>Origin:</strong> ${originLabel}`)
+        .bindPopup(`<strong>Pickup:</strong> ${originLabel}`)
         .addTo(group);
       boundsPoints.push(originCoords);
     }
 
     stopCoords.forEach((stop, index) => {
-      L.circleMarker(stop.coords, {
-        radius: 6,
-        color: "#D97706",
-        fillColor: "#F59E0B",
-        fillOpacity: 1,
-        weight: 2,
+      const distLine =
+        typeof stop.distance_from_pickup_km === "number"
+          ? `<br/><span style="color:#475569;font-size:11px;">+${stop.distance_from_pickup_km} km from pickup${
+              typeof stop.leg_distance_km === "number"
+                ? ` · Leg: ${stop.leg_distance_km} km`
+                : ""
+            }${stop.leg_duration ? ` (${stop.leg_duration})` : ""}</span>`
+          : "";
+      L.marker(stop.coords, {
+        icon: createPinIcon(String(index + 1), "#D97706", "#ffffff"),
       })
-        .bindPopup(`<strong>Stop ${index + 1}:</strong> ${stop.name}`)
+        .bindPopup(`<strong>Stop ${index + 1}:</strong> ${stop.name}${distLine}`)
         .addTo(group);
       boundsPoints.push(stop.coords);
     });
 
     if (destinationCoords) {
-      L.circleMarker(destinationCoords, {
-        radius: 8,
-        color: "#DC2626",
-        fillColor: "#EF4444",
-        fillOpacity: 1,
-        weight: 2,
+      const totalLine =
+        typeof totalDistanceKm === "number" && totalDistanceKm > 0
+          ? `<br/><span style="color:#475569;font-size:11px;">Total road distance: ${totalDistanceKm} km</span>`
+          : "";
+      L.marker(destinationCoords, {
+        icon: createPinIcon("D", "#DC2626", "#ffffff"),
       })
-        .bindPopup(`<strong>Destination:</strong> ${destinationLabel}`)
+        .bindPopup(`<strong>Destination:</strong> ${destinationLabel}${totalLine}`)
         .addTo(group);
       boundsPoints.push(destinationCoords);
     }
@@ -105,7 +130,6 @@ export default function LeafletMapInner({
         opacity: 0.9,
       }).addTo(group);
     } else if (originCoords && destinationCoords) {
-      // Honest dashed connector when OSRM road geometry is unavailable
       const fallbackPoints: Array<[number, number]> = [
         originCoords,
         ...stopCoords.map((s) => s.coords),
@@ -120,11 +144,19 @@ export default function LeafletMapInner({
     }
 
     if (boundsPoints.length >= 2) {
-      map.fitBounds(L.latLngBounds(boundsPoints), { padding: [28, 28] });
+      map.fitBounds(L.latLngBounds(boundsPoints), { padding: [34, 34] });
     } else if (boundsPoints.length === 1) {
       map.setView(boundsPoints[0], 10);
     }
-  }, [originCoords, destinationCoords, stopCoords, geometry, originLabel, destinationLabel]);
+  }, [
+    originCoords,
+    destinationCoords,
+    stopCoords,
+    geometry,
+    originLabel,
+    destinationLabel,
+    totalDistanceKm,
+  ]);
 
   return (
     <div

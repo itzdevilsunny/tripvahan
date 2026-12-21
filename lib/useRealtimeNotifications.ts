@@ -6,7 +6,12 @@ import { NotificationItem } from "@/lib/types";
 import { useAuth } from "@/lib/authContext";
 import { useToast } from "@/components/common/ToastProvider";
 
-export function useRealtimeNotifications() {
+export interface UseRealtimeNotificationsOptions {
+  enabled?: boolean;
+}
+
+export function useRealtimeNotifications(options: UseRealtimeNotificationsOptions = {}) {
+  const { enabled = true } = options;
   const { user } = useAuth();
   const { showToast } = useToast();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -22,7 +27,7 @@ export function useRealtimeNotifications() {
   }, []);
 
   const refresh = useCallback(async () => {
-    if (!user || !isSupabaseConfigured) {
+    if (!enabled || !user || !isSupabaseConfigured) {
       setNotifications([]);
       setError(null);
       return;
@@ -53,10 +58,10 @@ export function useRealtimeNotifications() {
     } finally {
       setLoading(false);
     }
-  }, [user, getToken]);
+  }, [enabled, user, getToken]);
 
   useEffect(() => {
-    if (!user || !isSupabaseConfigured) {
+    if (!enabled || !user || !isSupabaseConfigured) {
       setNotifications([]);
       setError(null);
       return;
@@ -103,7 +108,7 @@ export function useRealtimeNotifications() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user, refresh, showToast]);
+  }, [enabled, user, refresh, showToast]);
 
   const markAsRead = useCallback(
     async (id: string) => {

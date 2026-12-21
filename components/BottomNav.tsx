@@ -21,6 +21,75 @@ export default function BottomNav({
   offersCount = 3,
   requestsCount = 8,
 }: BottomNavProps) {
+  if (role === "operator") {
+    return (
+      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E5EAF0] shadow-md py-1 safe-area-pb">
+        <div className="max-w-xl mx-auto px-3 sm:px-4 flex items-center justify-around">
+          {/* Open Trip Requests */}
+          <button
+            type="button"
+            onClick={() => onTabChange("requests")}
+            className={`flex flex-col items-center justify-center py-1 px-3 text-[10px] font-medium relative transition-colors cursor-pointer ${
+              currentTab === "requests"
+                ? "text-[#075E54] font-semibold"
+                : "text-[#718096] hover:text-[#172B2A]"
+            }`}
+          >
+            <Search className="w-5 h-5 mb-0.5" />
+            <span>Trip Requests</span>
+            {requestsCount > 0 && (
+              <span className="absolute top-0 right-2 min-w-[16px] h-4 px-1 bg-[#075E54] text-white rounded-full text-[9px] flex items-center justify-center font-bold">
+                {requestsCount > 99 ? "99+" : requestsCount}
+              </span>
+            )}
+          </button>
+
+          {/* Partner Hub (Fleet, Compliance, Trip Sheets) */}
+          <button
+            type="button"
+            onClick={() => onTabChange("partner_hub")}
+            className={`flex flex-col items-center justify-center py-1 px-3 text-[10px] font-medium transition-colors cursor-pointer ${
+              currentTab === "partner_hub"
+                ? "text-[#075E54] font-semibold"
+                : "text-[#718096] hover:text-[#172B2A]"
+            }`}
+          >
+            <Car className="w-5 h-5 mb-0.5" />
+            <span>Partner Hub</span>
+          </button>
+
+          {/* Bookings */}
+          <button
+            type="button"
+            onClick={() => onTabChange("bookings")}
+            className={`flex flex-col items-center justify-center py-1 px-3 text-[10px] font-medium transition-colors cursor-pointer ${
+              currentTab === "bookings"
+                ? "text-[#075E54] font-semibold"
+                : "text-[#718096] hover:text-[#172B2A]"
+            }`}
+          >
+            <CalendarCheck className="w-5 h-5 mb-0.5" />
+            <span>Bookings</span>
+          </button>
+
+          {/* Explore */}
+          <button
+            type="button"
+            onClick={() => onTabChange("explore")}
+            className={`flex flex-col items-center justify-center py-1 px-3 text-[10px] font-medium transition-colors cursor-pointer ${
+              currentTab === "explore"
+                ? "text-[#075E54] font-semibold"
+                : "text-[#718096] hover:text-[#172B2A]"
+            }`}
+          >
+            <Compass className="w-5 h-5 mb-0.5" />
+            <span>Routes</span>
+          </button>
+        </div>
+      </nav>
+    );
+  }
+
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E5EAF0] shadow-md py-1 safe-area-pb">
       <div className="max-w-xl mx-auto px-3 sm:px-4 flex items-center justify-around">
@@ -28,7 +97,7 @@ export default function BottomNav({
         <button
           type="button"
           onClick={() => onTabChange("explore")}
-          className={`flex flex-col items-center justify-center py-1 px-2 text-[10px] font-medium transition-colors ${
+          className={`flex flex-col items-center justify-center py-1 px-3 text-[10px] font-medium transition-colors cursor-pointer ${
             currentTab === "explore"
               ? "text-[#075E54] font-semibold"
               : "text-[#718096] hover:text-[#172B2A]"
@@ -42,7 +111,7 @@ export default function BottomNav({
         <button
           type="button"
           onClick={() => onTabChange("plan")}
-          className="flex flex-col items-center justify-center -mt-4 group"
+          className="flex flex-col items-center justify-center -mt-4 group cursor-pointer"
         >
           <div
             className={`w-11 h-11 rounded-full flex items-center justify-center text-white shadow-sm transition-transform group-hover:scale-105 active:scale-95 ${
@@ -66,7 +135,7 @@ export default function BottomNav({
         <button
           type="button"
           onClick={() => onTabChange("offers")}
-          className={`flex flex-col items-center justify-center py-1 px-2 text-[10px] font-medium relative transition-colors ${
+          className={`flex flex-col items-center justify-center py-1 px-3 text-[10px] font-medium relative transition-colors cursor-pointer ${
             currentTab === "offers"
               ? "text-[#075E54] font-semibold"
               : "text-[#718096] hover:text-[#172B2A]"
@@ -75,52 +144,24 @@ export default function BottomNav({
           <Tag className="w-5 h-5 mb-0.5" />
           <span>Cab Offers</span>
           {offersCount > 0 && (
-            <span className="absolute top-0 right-2 w-4 h-4 bg-[#075E54] text-white rounded-full text-[9px] flex items-center justify-center font-bold">
-              {offersCount}
+            <span className="absolute top-0 right-2 min-w-[16px] h-4 px-1 bg-[#075E54] text-white rounded-full text-[9px] flex items-center justify-center font-bold">
+              {offersCount > 99 ? "99+" : offersCount}
             </span>
           )}
         </button>
 
-        {/* Trip Requests (Operator marketplace feed) */}
+        {/* Bookings */}
         <button
           type="button"
-          onClick={() => onTabChange("requests")}
-          className={`flex flex-col items-center justify-center py-1 px-2 text-[10px] font-medium relative transition-colors ${
-            currentTab === "requests"
+          onClick={() => onTabChange("bookings")}
+          className={`flex flex-col items-center justify-center py-1 px-3 text-[10px] font-medium transition-colors cursor-pointer ${
+            currentTab === "bookings"
               ? "text-[#075E54] font-semibold"
               : "text-[#718096] hover:text-[#172B2A]"
           }`}
         >
-          <Search className="w-5 h-5 mb-0.5" />
-          <span>Trip Requests</span>
-          {requestsCount > 0 && (
-            <span className="absolute top-0 right-2 w-4 h-4 bg-[#075E54] text-white rounded-full text-[9px] flex items-center justify-center font-bold">
-              {requestsCount}
-            </span>
-          )}
-        </button>
-
-        {/* Partner Hub / Bookings */}
-        <button
-          type="button"
-          onClick={() => onTabChange(role === "operator" ? "partner_hub" : "bookings")}
-          className={`flex flex-col items-center justify-center py-1 px-2 text-[10px] font-medium transition-colors ${
-            currentTab === "partner_hub" || currentTab === "bookings"
-              ? "text-[#075E54] font-semibold"
-              : "text-[#718096] hover:text-[#172B2A]"
-          }`}
-        >
-          {role === "operator" ? (
-            <>
-              <Car className="w-5 h-5 mb-0.5" />
-              <span>Partner Hub</span>
-            </>
-          ) : (
-            <>
-              <CalendarCheck className="w-5 h-5 mb-0.5" />
-              <span>Bookings</span>
-            </>
-          )}
+          <CalendarCheck className="w-5 h-5 mb-0.5" />
+          <span>Bookings</span>
         </button>
       </div>
     </nav>

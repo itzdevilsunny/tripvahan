@@ -94,6 +94,9 @@ export default function CabOffersView({
 
   // Filter quotes: exclude already accepted/booked quotes from available offers
   const availableQuotations = quotations.filter((q) => q.status === "pending" || !q.status);
+  const tripStatus = String(tripRequest.status || "open").toLowerCase();
+  const isTripConfirmed = tripStatus === "confirmed" || tripStatus === "completed";
+  const isTripCancelled = tripStatus === "cancelled";
 
   const filteredQuotations = [...availableQuotations].sort((a, b) => {
     if (activeFilter === "lowest") return a.total_quote - b.total_quote;
@@ -101,8 +104,13 @@ export default function CabOffersView({
     return 0;
   });
 
-  const lowestFare = quotations.length > 0 ? Math.min(...quotations.map((q) => q.total_quote)) : 0;
+  const lowestFare =
+    availableQuotations.length > 0
+      ? Math.min(...availableQuotations.map((q) => q.total_quote))
+      : 0;
   const paxCount = tripRequest.travellers_count > 0 ? tripRequest.travellers_count : 1;
+  const hasPaxBreakdown =
+    (tripRequest.adults_count || 0) > 0 || (tripRequest.seniors_count || 0) > 0;
 
   const toggleLike = (quoteId: string) => {
     setLikedQuotes((prev) => ({ ...prev, [quoteId]: !prev[quoteId] }));
@@ -136,12 +144,17 @@ export default function CabOffersView({
             {tripRequest.circuit_title}
           </h2>
           <p className="text-xs text-[#718096] mt-1">
-            {tripRequest.travellers_count} Travellers ({tripRequest.adults_count || 0} Adults, {tripRequest.seniors_count || 0} Seniors) · {tripRequest.luggage_bags || 0} Bags · {tripRequest.matched_vehicle_class}
+            {tripRequest.travellers_count} Travellers
+            {hasPaxBreakdown
+              ? ` (${tripRequest.adults_count || 0} Adults, ${tripRequest.seniors_count || 0} Seniors)`
+              : ""}
+            {tripRequest.luggage_bags > 0 ? ` · ${tripRequest.luggage_bags} Bags` : ""} ·{" "}
+            {tripRequest.matched_vehicle_class}
           </p>
         </div>
 
         <div className="flex items-center justify-between text-xs pt-2 border-t border-[#E5EAF0]">
-          <span className="text-[#718096]">Target Budget</span>
+          <span className="text-[#718096]">Estimated Partner Fare</span>
           <span className="font-bold text-[#075E54] text-base">
             ₹{tripRequest.target_budget.toLocaleString("en-IN")}
           </span>
@@ -159,7 +172,7 @@ export default function CabOffersView({
               : "bg-white text-[#718096] border border-[#E5EAF0] hover:border-slate-300 hover:text-[#172B2A]"
           }`}
         >
-          All Offers ({quotations.length})
+          All Offers ({availableQuotations.length})
         </button>
 
         {lowestFare > 0 && (
@@ -222,17 +235,48 @@ export default function CabOffersView({
           <p className="text-xs text-[#718096] font-medium">Fetching verified quotations from marketplace...</p>
         </div>
       ) : filteredQuotations.length === 0 ? (
-        <div className="bg-white rounded-2xl p-8 border border-[#E5EAF0] text-center space-y-3 shadow-xs">
-          <div className="w-12 h-12 mx-auto rounded-full bg-[#DDF7ED] flex items-center justify-center text-[#075E54]">
-            <Hourglass className="w-5 h-5 animate-pulse" />
+        isTripConfirmed ? (
+          <div className="bg-white rounded-2xl p-8 border border-[#075E54]/25 text-center space-y-3 shadow-xs">
+            <div className="w-12 h-12 mx-auto rounded-full bg-[#DDF7ED] flex items-center justify-center text-[#075E54]">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <h3 className="font-semibold text-[#172B2A] text-sm">
+              {tripStatus === "completed" ? "Trip Completed" : "Booking Confirmed — Quote Accepted"}
+            </h3>
+            <p className="text-xs text-[#718096] max-w-sm mx-auto leading-relaxed">
+              Your trip request #{tripRequest.trip_code} is already {tripStatus}. Open the Bookings tab to view your voucher, driver details, OTP trip sheet, or payment status.
+            </p>
+            {onPlanNewTrip && (
+              <button
+                type="button"
+                onClick={onPlanNewTrip}
+                className="py-2 px-4 bg-[#075E54] hover:bg-[#064e46] text-white rounded-xl font-medium text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Plan Another Trip</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
-          <h3 className="font-semibold text-[#172B2A] text-sm">
-            Waiting for Operator Quotations
-          </h3>
-          <p className="text-xs text-[#718096] max-w-sm mx-auto leading-relaxed">
-            Your trip request #{tripRequest.trip_code} is active. Commercial fleet partners along the route are preparing verified all-inclusive quotes.
-          </p>
-        </div>
+        ) : isTripCancelled ? (
+          <div className="bg-white rounded-2xl p-8 border border-[#E5EAF0] text-center space-y-3 shadow-xs">
+            <h3 className="font-semibold text-[#172B2A] text-sm">Trip Request Cancelled</h3>
+            <p className="text-xs text-[#718096] max-w-sm mx-auto leading-relaxed">
+              Request #{tripRequest.trip_code} is no longer accepting quotations.
+            </p>
+          </div>
+        ) : (
+          <div className="bg-white rounded-2xl p-8 border border-[#E5EAF0] text-center space-y-3 shadow-xs">
+            <div className="w-12 h-12 mx-auto rounded-full bg-[#DDF7ED] flex items-center justify-center text-[#075E54]">
+              <Hourglass className="w-5 h-5 animate-pulse" />
+            </div>
+            <h3 className="font-semibold text-[#172B2A] text-sm">
+              Waiting for Operator Quotations
+            </h3>
+            <p className="text-xs text-[#718096] max-w-sm mx-auto leading-relaxed">
+              Your trip request #{tripRequest.trip_code} is open. Commercial fleet partners along the route are preparing verified all-inclusive quotes.
+            </p>
+          </div>
+        )
       ) : (
         <div className="space-y-4">
           {filteredQuotations.map((quote) => {

@@ -21,14 +21,23 @@ import {
   RefreshCw,
   MapPin,
   Sparkles,
+  ArrowUp,
+  ArrowDown,
+  SlidersHorizontal,
 } from "lucide-react";
 import { dataService } from "@/lib/dataService";
 import { TripRequest } from "@/lib/types";
 import { useAuth } from "@/lib/authContext";
 import { DESTINATION_IMAGES, getVehicleImage } from "@/lib/mediaAssets";
+import {
+  estimatePartnerCost,
+  getCorridorStopSuggestions,
+  inferVehicleTier,
+} from "@/lib/routeUtils";
+import { useToast } from "@/components/common/ToastProvider";
 import AuthModal from "@/components/common/AuthModal";
 import AiTripPlannerModal, { TransferredAiPlan } from "./AiTripPlannerModal";
-import RouteMapCostPanel from "./RouteMapCostPanel";
+import RouteMapCostPanel, { RouteEstimateData } from "./RouteMapCostPanel";
 
 export interface InitialCircuit {
   origin?: string;
@@ -53,6 +62,7 @@ export default function PlanTripView({
   onClearInitialCircuit,
 }: PlanTripViewProps) {
   const { user, profile } = useAuth();
+  const { showToast } = useToast();
   const [showAuthModal, setShowAuthModal] = useState(false);
 
   // Form state
@@ -61,6 +71,11 @@ export default function PlanTripView({
   const [destination, setDestination] = useState("Jaipur");
   const [duration, setDuration] = useState("3 Days, 2 Nights");
   const [distanceKm, setDistanceKm] = useState(680);
+  const [oneWayDistanceKm, setOneWayDistanceKm] = useState(340);
+  const [routeVerified, setRouteVerified] = useState(false);
+  const [stopDistanceMap, setStopDistanceMap] = useState<
+    Record<string, { fromPickupKm?: number; legKm?: number; legDuration?: string }>
+  >({});
   const [startDate, setStartDate] = useState("2026-11-05");
   const [endDate, setEndDate] = useState("2026-11-07");
   const [pickupTime, setPickupTime] = useState("06:30 AM");
@@ -121,14 +136,14 @@ export default function PlanTripView({
   const totalPax = adults + children + seniors;
   const totalBags = trolleys + duffles;
 
-  // Target Budget Slider
+  // Partner-driven fare preference (optional max cap — default flexible)
   const [targetBudget, setTargetBudget] = useState(25000);
+  const [useMaxBudgetCap, setUseMaxBudgetCap] = useState(false);
+  const [maxBudgetCapInput, setMaxBudgetCapInput] = useState<string>("");
 
-  // Preferences
+  // Sensible default preferences (optional heavy add-ons start unchecked)
   const [amenities, setAmenities] = useState<string[]>([
     "Dual AC & Reclining Pushback Seats",
-    "Waterproof Carrier Roof Rack",
-    "Bilingual Driver (Hindi & English)",
   ]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -203,7 +218,21 @@ export default function PlanTripView({
     );
   };
 
-  const perPersonCost = totalPax > 0 ? Math.round(targetBudget / totalPax) : 0;
+  const recommendedTier = inferVehicleTier(totalPax, totalBags);
+  const partnerEstimate = estimatePartnerCost({
+    oneWayDistanceKm: oneWayDistanceKm > 0 ? oneWayDistanceKm : Math.max(100, Math.round(distanceKm / 2)),
+    duration,
+    circuitType,
+    tier: recommendedTier,
+  });
+  const effectiveTargetBudget =
+    useMaxBudgetCap && Number(maxBudgetCapInput) > 0
+      ? Math.round(Number(maxBudgetCapInput))
+      : partnerEstimate.total;
+  const perPersonCost = totalPax > 0 ? Math.round(effectiveTargetBudget / totalPax) : 0;
+
+  // Corridor stop suggestions (e.g. Golden Triangle)
+  const stopSuggestions = getCorridorStopSuggestions(origin, destination, stops);
 
   // Determine matched vehicle class based on capacity matrix
   const getMatchedVehicleClass = (pax: number, bags: number) => {
@@ -224,16 +253,74 @@ export default function PlanTripView({
     }
   };
 
-  const addStop = () => {
-    if (newStopInput.trim()) {
-      setStops([...stops, newStopInput.trim()]);
-      setNewStopInput("");
-      setShowAddStop(false);
+  const addStop = (overrideName?: string) => {
+    const candidate = (overrideName ?? newStopInput).trim();
+    if (!candidate) return;
+    if (stops.some((s) => s.toLowerCase() === candidate.toLowerCase())) {
+      showToast(`${candidate} is already on your route`, "info");
+      return;
     }
+    setStops([...stops, candidate]);
+    setNewStopInput("");
+    setShowAddStop(false);
+    setRouteNote(`Added stop: ${candidate}. Recalculating route distances...`);
   };
 
   const removeStop = (idx: number) => {
     setStops(stops.filter((_, i) => i !== idx));
+  };
+
+  const moveStop = (idx: number, direction: "up" | "down") => {
+    const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= stops.length) return;
+    const next = [...stops];
+    [next[idx], next[targetIdx]] = [next[targetIdx], next[idx]];
+    setStops(next);
+  };
+
+  const handleLoadGoldenTriangle = () => {
+    setOrigin("New Delhi");
+    setDestination("Jaipur");
+    setPickupAddress("Sector 14, Dwarka, New Delhi");
+    setStops(["Agra & Taj Mahal", "Fatehpur Sikri"]);
+    setCircuitType("Multi-day circuit");
+    setDuration("3 Days, 2 Nights");
+    setAdults(4);
+    setChildren(0);
+    setSeniors(0);
+    setTrolleys(4);
+    setDuffles(0);
+    setRouteNote("Golden Triangle test circuit loaded (Delhi → Agra → Fatehpur Sikri → Jaipur).");
+    showToast("Golden Triangle circuit loaded", "success");
+  };
+
+  const handleRouteResolved = (
+    totalKm: number,
+    oneWayKm: number,
+    data: RouteEstimateData
+  ) => {
+    setDistanceKm(totalKm);
+    setOneWayDistanceKm(oneWayKm);
+    setRouteVerified(true);
+    const nextMap: Record<string, { fromPickupKm?: number; legKm?: number; legDuration?: string }> = {};
+    (data.stop_coords || []).forEach((s) => {
+      nextMap[s.name] = {
+        fromPickupKm: s.distance_from_pickup_km,
+        legKm: s.leg_distance_km,
+        legDuration: s.leg_duration,
+      };
+    });
+    setStopDistanceMap(nextMap);
+    // Keep legacy targetBudget state synced with real partner estimate unless user set a cap
+    if (!useMaxBudgetCap) {
+      const synced = estimatePartnerCost({
+        oneWayDistanceKm: oneWayKm,
+        duration,
+        circuitType,
+        tier: inferVehicleTier(totalPax, totalBags),
+      });
+      setTargetBudget(synced.total);
+    }
   };
 
   // Real route calculation via /api/route-estimate
@@ -252,21 +339,31 @@ export default function PlanTripView({
         body: JSON.stringify({ origin, destination, stops }),
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        if (data.distance_km) {
-          const calculatedKm = circuitType === "Round Trip" ? data.distance_km * 2 : data.distance_km;
-          setDistanceKm(calculatedKm);
-          if (data.formatted_duration) {
-            setDuration(data.formatted_duration);
-          }
-          setRouteNote(`Highway route calculated: ~${calculatedKm} km`);
-        } else if (data.message) {
-          setRouteNote(data.message);
-        }
+      const rawText = await res.text();
+      let data: any = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        throw new Error(`Routing service returned HTTP ${res.status}`);
       }
-    } catch {
-      setRouteNote("Live routing unavailable. Using manual estimate.");
+
+      if (!res.ok) {
+        setRouteNote(data?.message || data?.error || "Could not calculate route distance.");
+        return;
+      }
+
+      if (data?.distance_km) {
+        const isRound = /round|circuit|multi/i.test(circuitType);
+        const calculatedKm = isRound ? data.distance_km * 2 : data.distance_km;
+        handleRouteResolved(calculatedKm, data.distance_km, data as RouteEstimateData);
+        setRouteNote(`Verified road route: ${data.distance_km} km${isRound ? ` (≈ ${calculatedKm} km round)` : ""}`);
+      } else if (data?.message) {
+        setRouteNote(data.message);
+      }
+    } catch (err: any) {
+      const msg = err?.message || "Live routing unavailable. Please retry.";
+      setRouteNote(msg);
+      showToast(msg, "error");
     } finally {
       setIsCalculatingRoute(false);
     }
@@ -313,9 +410,9 @@ export default function PlanTripView({
         seniors_count: seniors,
         luggage_bags: totalBags,
         matched_vehicle_class: matchedVehicle,
-        indicative_budget_min: Math.round(targetBudget * 0.9),
-        indicative_budget_max: Math.round(targetBudget * 1.1),
-        target_budget: targetBudget,
+        indicative_budget_min: partnerEstimate.rangeMin,
+        indicative_budget_max: partnerEstimate.rangeMax,
+        target_budget: effectiveTargetBudget,
         amenities,
       });
 
@@ -493,13 +590,22 @@ export default function PlanTripView({
           <h2 className="text-xs font-semibold uppercase tracking-wider text-[#718096]">
             Route Details
           </h2>
-          <button
-            type="button"
-            onClick={() => setIsEditingRoute(!isEditingRoute)}
-            className="text-xs font-medium text-[#075E54] hover:underline cursor-pointer"
-          >
-            {isEditingRoute ? "Done Editing" : "Change Cities"}
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleLoadGoldenTriangle}
+              className="text-[11px] font-medium text-[#718096] hover:text-[#075E54] cursor-pointer"
+            >
+              Golden Triangle Preset
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsEditingRoute(!isEditingRoute)}
+              className="text-xs font-medium text-[#075E54] hover:underline cursor-pointer"
+            >
+              {isEditingRoute ? "Done Editing" : "Change Cities"}
+            </button>
+          </div>
         </div>
 
         {/* Vertical Connected Route Timeline */}
@@ -513,23 +619,58 @@ export default function PlanTripView({
             </div>
           </div>
 
-          {/* Intermediate Stops if any */}
-          {stops.map((stop, i) => (
-            <div key={i} className="relative flex items-center justify-between pr-2">
-              <span className="absolute -left-6 top-1.5 w-3 h-3 rounded-full bg-[#075E54] ring-2 ring-white" />
-              <div className="text-xs font-semibold text-[#172B2A]">{stop}</div>
-              <button
-                type="button"
-                onClick={() => removeStop(i)}
-                className="text-slate-400 hover:text-red-500 text-xs transition-colors cursor-pointer"
-              >
-                ×
-              </button>
-            </div>
-          ))}
+          {/* Intermediate Stops with distances & reorder controls */}
+          {stops.map((stop, i) => {
+            const distInfo = stopDistanceMap[stop];
+            return (
+              <div key={`${stop}-${i}`} className="relative flex items-center justify-between gap-2 pr-1">
+                <span className="absolute -left-6 top-1.5 w-3 h-3 rounded-full bg-amber-500 ring-2 ring-white" />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#172B2A] truncate">
+                    {i + 1}. {stop}
+                  </div>
+                  {typeof distInfo?.fromPickupKm === "number" && (
+                    <div className="text-[10px] text-[#718096]">
+                      +{distInfo.fromPickupKm} km from pickup
+                      {typeof distInfo.legKm === "number" ? ` · Leg: ${distInfo.legKm} km` : ""}
+                      {distInfo.legDuration ? ` (${distInfo.legDuration})` : ""}
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => moveStop(i, "up")}
+                    disabled={i === 0}
+                    aria-label={`Move ${stop} up`}
+                    className="p-1 text-slate-400 hover:text-[#075E54] disabled:opacity-30 cursor-pointer"
+                  >
+                    <ArrowUp className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveStop(i, "down")}
+                    disabled={i === stops.length - 1}
+                    aria-label={`Move ${stop} down`}
+                    className="p-1 text-slate-400 hover:text-[#075E54] disabled:opacity-30 cursor-pointer"
+                  >
+                    <ArrowDown className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeStop(i)}
+                    aria-label={`Remove ${stop}`}
+                    className="p-1 text-slate-400 hover:text-red-500 transition-colors cursor-pointer"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
+            );
+          })}
 
           {/* Add Stop Button Pill Centered in Timeline */}
-          <div className="relative pt-1 pb-1">
+          <div className="relative pt-1 pb-1 space-y-2">
             <button
               type="button"
               onClick={() => setShowAddStop(!showAddStop)}
@@ -538,6 +679,23 @@ export default function PlanTripView({
               <Plus className="w-3.5 h-3.5" />
               <span>Add Stop</span>
             </button>
+
+            {stopSuggestions.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] text-[#718096] font-medium">Suggested along route:</span>
+                {stopSuggestions.slice(0, 3).map((s) => (
+                  <button
+                    key={s.name}
+                    type="button"
+                    onClick={() => addStop(s.name)}
+                    className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F7F8FA] border border-[#E5EAF0] text-[#172B2A] hover:border-[#075E54] hover:text-[#075E54] transition-colors cursor-pointer"
+                  >
+                    + {s.name}
+                    {s.approxFromOriginKm ? ` (~${s.approxFromOriginKm} km)` : ""}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {showAddStop && (
@@ -552,7 +710,7 @@ export default function PlanTripView({
               />
               <button
                 type="button"
-                onClick={addStop}
+                onClick={() => addStop()}
                 className="bg-[#075E54] hover:bg-[#064e46] text-white px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
               >
                 Add
@@ -562,10 +720,14 @@ export default function PlanTripView({
 
           {/* Destination */}
           <div className="relative">
-            <span className="absolute -left-6 top-1 w-4 h-4 rounded-full bg-[#075E54] ring-2 ring-white" />
+            <span className="absolute -left-6 top-1 w-4 h-4 rounded-full bg-red-600 ring-2 ring-white" />
             <div className="space-y-0.5">
               <div className="text-sm font-bold text-[#172B2A]">{destination}</div>
-              <div className="text-xs text-[#718096]">Final destination (~{distanceKm} km total)</div>
+              <div className="text-xs text-[#718096]">
+                {routeVerified
+                  ? `Final destination (${oneWayDistanceKm} km one-way · ≈ ${distanceKm} km billable)`
+                  : `Final destination (distance updates live from map below)`}
+              </div>
             </div>
           </div>
         </div>
@@ -630,7 +792,13 @@ export default function PlanTripView({
         stops={stops}
         duration={duration}
         circuitType={circuitType}
-        onDistanceResolved={(km) => setDistanceKm(km)}
+        totalPax={totalPax}
+        totalBags={totalBags}
+        onDistanceResolved={handleRouteResolved}
+        onApplyRecommendedOrder={(ordered) => {
+          setStops(ordered);
+          showToast("Stops reordered along pickup → destination route", "success");
+        }}
       />
 
       {/* 4. Travel Dates Panel matching Column 4 mockup */}
@@ -768,18 +936,20 @@ export default function PlanTripView({
         </div>
       </div>
 
-      {/* 8. Target Budget Slider */}
+      {/* 8. Partner-Driven Fare Estimate (replaces arbitrary Target Budget slider) */}
       <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E5EAF0] shadow-xs space-y-3.5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="font-semibold text-[#172B2A] text-sm sm:text-base">Target Budget</h3>
-            <p className="text-xs text-[#718096] mt-0.5">
-              Guideline for fleet operator competitive quotes
+            <h3 className="font-semibold text-[#172B2A] text-sm sm:text-base">
+              Partner-Driven Fare Estimate
+            </h3>
+            <p className="text-xs text-[#718096] mt-0.5 leading-snug">
+              Verified fleet partners quote using fixed rate cards (₹{partnerEstimate.rateCard.ratePerKm}/km + driver allowance + tolls) — no need to guess a budget.
             </p>
           </div>
-          <div className="text-right">
+          <div className="text-right shrink-0">
             <span className="text-lg font-bold text-[#075E54]">
-              ₹{targetBudget.toLocaleString("en-IN")}
+              ₹{effectiveTargetBudget.toLocaleString("en-IN")}
             </span>
             <div className="text-[11px] text-[#718096]">
               ~₹{perPersonCost.toLocaleString("en-IN")} / person
@@ -787,26 +957,60 @@ export default function PlanTripView({
           </div>
         </div>
 
-        <input
-          type="range"
-          min={5000}
-          max={60000}
-          step={500}
-          value={targetBudget}
-          onChange={(e) => setTargetBudget(Number(e.target.value))}
-          className="w-full accent-[#075E54] cursor-pointer"
-        />
+        <div className="p-3 rounded-xl bg-[#F0FAF6] border border-[#075E54]/20 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-[#172B2A] font-medium">
+            Expected quote range ({partnerEstimate.rateCard.shortLabel})
+          </span>
+          <span className="font-bold text-[#075E54]">
+            ₹{partnerEstimate.rangeMin.toLocaleString("en-IN")} – ₹{partnerEstimate.rangeMax.toLocaleString("en-IN")}
+          </span>
+        </div>
 
-        <div className="flex items-center justify-between text-xs text-[#718096]">
-          <span>₹5,000 (Local)</span>
-          <span>₹25,000 (Golden Triangle)</span>
-          <span>₹60,000 (Luxury Coach)</span>
+        {/* Optional Max Budget Cap Preference */}
+        <div className="pt-1 border-t border-[#E5EAF0]">
+          <button
+            type="button"
+            onClick={() => setUseMaxBudgetCap(!useMaxBudgetCap)}
+            className="text-xs font-medium text-[#718096] hover:text-[#075E54] flex items-center gap-1.5 cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>
+              {useMaxBudgetCap
+                ? "Using optional max budget preference (click to let partners quote freely)"
+                : "Optional: Share a max budget preference with partners"}
+            </span>
+          </button>
+
+          {useMaxBudgetCap && (
+            <div className="mt-2.5 flex items-center gap-2">
+              <span className="text-xs font-semibold text-[#172B2A]">Max ₹</span>
+              <input
+                type="number"
+                min={partnerEstimate.rangeMin > 5000 ? 5000 : 1000}
+                step={500}
+                value={maxBudgetCapInput}
+                onChange={(e) => setMaxBudgetCapInput(e.target.value)}
+                placeholder={String(partnerEstimate.total)}
+                className="flex-1 text-xs px-3 py-2 rounded-lg border border-[#E5EAF0] bg-white text-[#172B2A] focus:outline-none focus:border-[#075E54]"
+              />
+              <button
+                type="button"
+                onClick={() => setMaxBudgetCapInput(String(partnerEstimate.total))}
+                className="px-2.5 py-2 rounded-lg bg-[#F7F8FA] border border-[#E5EAF0] text-[11px] font-semibold text-[#075E54] hover:bg-[#DDF7ED] cursor-pointer"
+              >
+                Use Est.
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
       {/* Corridor Amenities */}
       <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E5EAF0] shadow-xs space-y-3">
-        <h3 className="font-semibold text-[#172B2A] text-sm sm:text-base">Trip Requirements</h3>
+        <div className="flex items-center justify-between">
+          <h3 className="font-semibold text-[#172B2A] text-sm sm:text-base">Trip Requirements</h3>
+          <span className="text-[11px] text-[#718096]">Optional</span>
+        </div>
         {[
           {
             title: "Dual AC & Reclining Pushback Seats",
