@@ -1,8 +1,22 @@
 "use client";
 
-import React, { useState } from "react";
-import { X, Lock, Mail, User, Building, LogOut, CheckCircle2, AlertCircle, ArrowRight } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  X,
+  Lock,
+  Mail,
+  User,
+  Building,
+  LogOut,
+  CheckCircle2,
+  AlertCircle,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  KeyRound,
+} from "lucide-react";
 import { useAuth } from "@/lib/authContext";
+import { useToast } from "@/components/common/ToastProvider";
 import { UserRole } from "@/lib/types";
 
 interface AuthModalProps {
@@ -11,10 +25,13 @@ interface AuthModalProps {
 }
 
 export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
-  const { user, profile, role, signUp, signIn, signOut } = useAuth();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const { user, profile, role, signUp, signIn, resetPasswordForEmail, signOut } = useAuth();
+  const { showToast } = useToast();
+
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState("");
   const [selectedRole, setSelectedRole] = useState<UserRole>("traveller");
   const [operatorName, setOperatorName] = useState("");
@@ -22,45 +39,136 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  // Reset transient state when modal closes or reopens, and cancel pending timers on unmount
+  useEffect(() => {
+    if (!isOpen) {
+      clearCloseTimer();
+      setMode("signin");
+      setPassword("");
+      setShowPassword(false);
+      setErrorMsg(null);
+      setSuccessMsg(null);
+      setSubmitting(false);
+    }
+    return () => clearCloseTimer();
+  }, [isOpen]);
+
+  // Close on Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
+
+  const switchMode = (nextMode: "signin" | "signup" | "forgot") => {
+    clearCloseTimer();
+    setMode(nextMode);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setShowPassword(false);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    clearCloseTimer();
     setErrorMsg(null);
     setSuccessMsg(null);
     setSubmitting(true);
 
     try {
+      if (mode === "forgot") {
+        if (!email.trim()) {
+          setErrorMsg("Please enter your registered email address.");
+          return;
+        }
+        const res = await resetPasswordForEmail(email);
+        if (res.error) {
+          const isRateLimit = /rate limit/i.test(res.error);
+          setErrorMsg(
+            isRateLimit
+              ? "Email rate limit reached. Please wait a while before requesting another reset link."
+              : res.error
+          );
+        } else {
+          const msg = "If an account exists for this email, a password reset link has been sent.";
+          setSuccessMsg(msg);
+          showToast("Password reset link requested", "info");
+        }
+        return;
+      }
+
       if (mode === "signup") {
         if (!fullName.trim()) {
-          setErrorMsg("Please enter your full name");
-          setSubmitting(false);
+          setErrorMsg("Please enter your full name.");
           return;
         }
         if (selectedRole === "operator" && !operatorName.trim()) {
-          setErrorMsg("Please enter your transport or fleet company name");
-          setSubmitting(false);
+          setErrorMsg("Please enter your transport or fleet company name.");
+          return;
+        }
+        if (password.length < 6) {
+          setErrorMsg("Password must be at least 6 characters.");
           return;
         }
 
         const res = await signUp(email, password, fullName, selectedRole, operatorName);
         if (res.error) {
-          setErrorMsg(res.error);
-        } else {
-          setSuccessMsg("Account registered successfully! You are now logged in.");
-          setTimeout(() => {
-            onClose();
-          }, 1500);
+          const isRateLimit = /rate limit/i.test(res.error);
+          setErrorMsg(
+            isRateLimit
+              ? "Email rate limit reached on the auth provider. Please try again later."
+              : res.error
+          );
+          return;
         }
+
+        if (res.accountAlreadyExists) {
+          setErrorMsg(
+            "An account with this email already exists. Please Sign In or use Forgot Password."
+          );
+          return;
+        }
+
+        if (res.needsEmailConfirmation) {
+          setSuccessMsg(
+            "Account created! Please check your email inbox and confirm your email address before signing in."
+          );
+          showToast("Check your email to confirm your account", "info");
+          setPassword("");
+          return;
+        }
+
+        setSuccessMsg("Account registered successfully! You are now signed in.");
+        showToast("Welcome to Tripvahan!", "success");
+        closeTimerRef.current = setTimeout(() => {
+          onClose();
+        }, 1200);
       } else {
         const res = await signIn(email, password);
         if (res.error) {
           setErrorMsg(res.error);
         } else {
           setSuccessMsg("Signed in successfully!");
-          setTimeout(() => {
+          showToast("Signed in successfully", "success");
+          closeTimerRef.current = setTimeout(() => {
             onClose();
-          }, 1000);
+          }, 900);
         }
       }
     } finally {
@@ -69,18 +177,30 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
   };
 
   const handleSignOut = async () => {
+    clearCloseTimer();
     await signOut();
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-md w-full shadow-xl border border-[#E5EAF0] overflow-hidden relative">
+    <div
+      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto shadow-xl border border-[#E5EAF0] relative"
+      >
         {/* Header */}
-        <div className="bg-[#075E54] text-white p-6 relative">
+        <div className="bg-[#075E54] text-white p-5 sm:p-6 relative sticky top-0 z-10">
           <button
+            type="button"
             onClick={onClose}
-            className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
+            aria-label="Close modal"
+            className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -90,34 +210,42 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               Tripvahan Security
             </span>
           </div>
-          <h2 className="text-lg sm:text-xl font-semibold tracking-tight">
-            {user ? "Your Tripvahan Profile" : mode === "signin" ? "Welcome Back" : "Create Your Account"}
+          <h2 id="auth-modal-title" className="text-lg sm:text-xl font-semibold tracking-tight">
+            {user
+              ? "Your Tripvahan Profile"
+              : mode === "signin"
+              ? "Welcome Back"
+              : mode === "forgot"
+              ? "Reset Your Password"
+              : "Create Your Account"}
           </h2>
           <p className="text-xs text-emerald-100/90 mt-1 font-normal">
             {user
               ? "Connected to verified Supabase PostgreSQL session"
               : mode === "signin"
               ? "Sign in to access your trip requests and fleet quotations"
+              : mode === "forgot"
+              ? "Enter your email to receive a password reset link"
               : "Register as a group traveller or commercial fleet partner"}
           </p>
         </div>
 
         {/* Content */}
-        <div className="p-6">
+        <div className="p-5 sm:p-6">
           {user ? (
             /* Logged in state */
             <div className="space-y-4">
               <div className="p-4 rounded-2xl bg-[#F7F8FA] border border-[#E5EAF0]">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-[#075E54] text-white flex items-center justify-center font-semibold text-base">
-                    {profile?.full_name?.charAt(0) || user.email?.charAt(0) || "U"}
+                  <div className="w-12 h-12 rounded-full bg-[#075E54] text-white flex items-center justify-center font-semibold text-base shrink-0">
+                    {profile?.full_name?.charAt(0) || user.email?.charAt(0)?.toUpperCase() || "U"}
                   </div>
-                  <div>
-                    <h3 className="text-sm font-semibold text-[#172B2A]">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold text-[#172B2A] truncate">
                       {profile?.full_name || "Tripvahan Member"}
                     </h3>
-                    <p className="text-xs text-[#718096]">{user.email}</p>
-                    <div className="mt-1 flex items-center gap-1.5">
+                    <p className="text-xs text-[#718096] truncate">{user.email}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#DDF7ED] text-[#075E54] uppercase">
                         {(profile?.role || role) === "operator"
                           ? "Commercial Fleet Partner"
@@ -126,7 +254,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                           : "Traveller"}
                       </span>
                       {profile?.operator_name && (
-                        <span className="text-[11px] font-medium text-[#718096]">
+                        <span className="text-[11px] font-medium text-[#718096] truncate">
                           {profile.operator_name}
                         </span>
                       )}
@@ -140,7 +268,10 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 <div>
                   <p className="font-semibold text-[#172B2A]">Active Session</p>
                   <p className="text-[#718096] text-[11px] mt-0.5">
-                    User ID: <span className="font-mono text-[10px] text-[#172B2A]">{user.id.slice(0, 16)}...</span>
+                    User ID:{" "}
+                    <span className="font-mono text-[10px] text-[#172B2A]">
+                      {user.id.slice(0, 16)}...
+                    </span>
                   </p>
                 </div>
               </div>
@@ -157,222 +288,237 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
           ) : (
             <div className="space-y-4">
               {/* Tab Selector */}
-              <div className="flex bg-[#F7F8FA] p-1 rounded-2xl border border-[#E5EAF0]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode("signin");
-                    setErrorMsg(null);
-                  }}
-                  className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
-                    mode === "signin"
-                      ? "bg-white text-[#172B2A] shadow-xs"
-                      : "text-[#718096] hover:text-[#172B2A]"
-                  }`}
-                >
-                  Sign In
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode("signup");
-                    setErrorMsg(null);
-                  }}
-                  className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
-                    mode === "signup"
-                      ? "bg-white text-[#172B2A] shadow-xs"
-                      : "text-[#718096] hover:text-[#172B2A]"
-                  }`}
-                >
-                  Register Account
-                </button>
-              </div>
-
-              {/* Sign in / Sign up form */}
-              <form onSubmit={handleSubmit} className="space-y-4">
-              {errorMsg && (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2 text-xs text-red-700">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
-                  <span>{errorMsg}</span>
+              {mode !== "forgot" && (
+                <div className="flex bg-[#F7F8FA] p-1 rounded-2xl border border-[#E5EAF0]">
+                  <button
+                    type="button"
+                    onClick={() => switchMode("signin")}
+                    className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
+                      mode === "signin"
+                        ? "bg-white text-[#172B2A] shadow-xs"
+                        : "text-[#718096] hover:text-[#172B2A]"
+                    }`}
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchMode("signup")}
+                    className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
+                      mode === "signup"
+                        ? "bg-white text-[#172B2A] shadow-xs"
+                        : "text-[#718096] hover:text-[#172B2A]"
+                    }`}
+                  >
+                    Register Account
+                  </button>
                 </div>
               )}
 
-              {successMsg && (
-                <div className="p-3 rounded-xl bg-[#DDF7ED] border border-[#075E54]/20 flex items-start gap-2 text-xs text-[#075E54]">
-                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[#075E54]" />
-                  <span>{successMsg}</span>
-                </div>
-              )}
-
-              {mode === "signup" && (
-                <>
-                  {/* Role Selector */}
-                  <div>
-                    <label className="block text-xs font-medium text-[#172B2A] mb-1.5">
-                      Select Account Type
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedRole("traveller")}
-                        className={`p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
-                          selectedRole === "traveller"
-                            ? "bg-[#075E54] text-white border-[#075E54] shadow-xs"
-                            : "bg-[#F7F8FA] text-[#718096] border-[#E5EAF0] hover:text-[#172B2A]"
-                        }`}
-                      >
-                        Traveller / Group
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedRole("operator")}
-                        className={`p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
-                          selectedRole === "operator"
-                            ? "bg-[#075E54] text-white border-[#075E54] shadow-xs"
-                            : "bg-[#F7F8FA] text-[#718096] border-[#E5EAF0] hover:text-[#172B2A]"
-                        }`}
-                      >
-                        Fleet Partner
-                      </button>
-                    </div>
+              {/* Sign in / Register / Forgot Password form */}
+              <form onSubmit={handleSubmit} className="space-y-3.5">
+                {errorMsg && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2 text-xs text-red-700">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                    <span>{errorMsg}</span>
                   </div>
+                )}
 
-                  {/* Full Name */}
-                  <div>
-                    <label className="block text-xs font-medium text-[#172B2A] mb-1">
-                      Full Name
-                    </label>
-                    <div className="relative">
-                      <User className="w-4 h-4 text-[#718096] absolute left-3 top-3" />
-                      <input
-                        type="text"
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        placeholder="e.g. Rohan Sharma"
-                        required
-                        className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#E5EAF0] text-xs text-[#172B2A] focus:outline-none focus:border-[#075E54]"
-                      />
-                    </div>
+                {successMsg && (
+                  <div className="p-3 rounded-xl bg-[#DDF7ED] border border-[#075E54]/20 flex items-start gap-2 text-xs text-[#075E54]">
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[#075E54]" />
+                    <span>{successMsg}</span>
                   </div>
+                )}
 
-                  {/* Operator Business Name */}
-                  {selectedRole === "operator" && (
+                {mode === "signup" && (
+                  <>
+                    {/* Role Selector */}
+                    <div>
+                      <label className="block text-xs font-medium text-[#172B2A] mb-1.5">
+                        Select Account Type
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedRole("traveller")}
+                          className={`p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
+                            selectedRole === "traveller"
+                              ? "bg-[#075E54] text-white border-[#075E54] shadow-xs"
+                              : "bg-[#F7F8FA] text-[#718096] border-[#E5EAF0] hover:text-[#172B2A]"
+                          }`}
+                        >
+                          Traveller / Group
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedRole("operator")}
+                          className={`p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
+                            selectedRole === "operator"
+                              ? "bg-[#075E54] text-white border-[#075E54] shadow-xs"
+                              : "bg-[#F7F8FA] text-[#718096] border-[#E5EAF0] hover:text-[#172B2A]"
+                          }`}
+                        >
+                          Fleet Partner
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Full Name */}
                     <div>
                       <label className="block text-xs font-medium text-[#172B2A] mb-1">
-                        Transport / Fleet Company Name
+                        Full Name
                       </label>
                       <div className="relative">
-                        <Building className="w-4 h-4 text-[#718096] absolute left-3 top-3" />
+                        <User className="w-4 h-4 text-[#718096] absolute left-3 top-2.5" />
                         <input
                           type="text"
-                          value={operatorName}
-                          onChange={(e) => setOperatorName(e.target.value)}
-                          placeholder="e.g. Rajputana Mobility Solutions"
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          placeholder="e.g. Rohan Sharma"
                           required
-                          className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#E5EAF0] text-xs text-[#172B2A] focus:outline-none focus:border-[#075E54]"
+                          className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#E5EAF0] text-xs text-[#172B2A] focus:outline-none focus:border-[#075E54]"
                         />
                       </div>
                     </div>
+
+                    {/* Operator Business Name */}
+                    {selectedRole === "operator" && (
+                      <div>
+                        <label className="block text-xs font-medium text-[#172B2A] mb-1">
+                          Transport / Fleet Company Name
+                        </label>
+                        <div className="relative">
+                          <Building className="w-4 h-4 text-[#718096] absolute left-3 top-2.5" />
+                          <input
+                            type="text"
+                            value={operatorName}
+                            onChange={(e) => setOperatorName(e.target.value)}
+                            placeholder="e.g. Rajputana Mobility Solutions"
+                            required
+                            className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#E5EAF0] text-xs text-[#172B2A] focus:outline-none focus:border-[#075E54]"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {/* Email */}
+                <div>
+                  <label className="block text-xs font-medium text-[#172B2A] mb-1">
+                    Email Address
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-[#718096] absolute left-3 top-2.5" />
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@domain.com"
+                      autoComplete="email"
+                      required
+                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#E5EAF0] text-xs text-[#172B2A] focus:outline-none focus:border-[#075E54]"
+                    />
+                  </div>
+                </div>
+
+                {/* Password */}
+                {mode !== "forgot" && (
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-medium text-[#172B2A]">Password</label>
+                      {mode === "signin" && (
+                        <button
+                          type="button"
+                          onClick={() => switchMode("forgot")}
+                          className="text-[11px] font-medium text-[#075E54] hover:underline cursor-pointer"
+                        >
+                          Forgot Password?
+                        </button>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-[#718096] absolute left-3 top-2.5" />
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder={mode === "signup" ? "Minimum 6 characters" : "••••••••"}
+                        autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                        required
+                        minLength={6}
+                        className="w-full pl-9 pr-10 py-2 rounded-xl border border-[#E5EAF0] text-xs text-[#172B2A] focus:outline-none focus:border-[#075E54]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        className="absolute right-2.5 top-2 p-0.5 text-[#718096] hover:text-[#172B2A] cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Submit button */}
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white font-medium text-xs sm:text-sm shadow-xs flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  {submitting ? (
+                    <span>Processing...</span>
+                  ) : mode === "signin" ? (
+                    <>
+                      <span>Sign In</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  ) : mode === "forgot" ? (
+                    <>
+                      <KeyRound className="w-4 h-4" />
+                      <span>Send Reset Link</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Register Account</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
                   )}
-                </>
-              )}
+                </button>
 
-              {/* Email */}
-              <div>
-                <label className="block text-xs font-medium text-[#172B2A] mb-1">
-                  Email Address
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-[#718096] absolute left-3 top-3" />
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@domain.com"
-                    required
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#E5EAF0] text-xs text-[#172B2A] focus:outline-none focus:border-[#075E54]"
-                  />
+                {/* Mode helper link */}
+                <div className="text-center pt-1">
+                  {mode === "signin" ? (
+                    <p className="text-xs text-[#718096]">
+                      Don&apos;t have an account?{" "}
+                      <button
+                        type="button"
+                        onClick={() => switchMode("signup")}
+                        className="text-[#075E54] font-medium hover:underline cursor-pointer"
+                      >
+                        Register Account
+                      </button>
+                    </p>
+                  ) : (
+                    <p className="text-xs text-[#718096]">
+                      {mode === "forgot" ? "Remembered your password? " : "Already registered? "}
+                      <button
+                        type="button"
+                        onClick={() => switchMode("signin")}
+                        className="text-[#075E54] font-medium hover:underline cursor-pointer"
+                      >
+                        Sign In
+                      </button>
+                    </p>
+                  )}
                 </div>
-              </div>
-
-              {/* Password */}
-              <div>
-                <label className="block text-xs font-medium text-[#172B2A] mb-1">
-                  Password
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-[#718096] absolute left-3 top-3" />
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    required
-                    minLength={6}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#E5EAF0] text-xs text-[#172B2A] focus:outline-none focus:border-[#075E54]"
-                  />
-                </div>
-              </div>
-
-              {/* Submit button */}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white font-medium text-xs sm:text-sm shadow-xs flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
-              >
-                {submitting ? (
-                  <span>Processing...</span>
-                ) : mode === "signin" ? (
-                  <>
-                    <span>Sign In</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                ) : (
-                  <>
-                    <span>Register Account</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-
-              {/* Mode switcher */}
-              <div className="text-center pt-2">
-                {mode === "signin" ? (
-                  <p className="text-xs text-[#718096]">
-                    Don&apos;t have an account?{" "}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMode("signup");
-                        setErrorMsg(null);
-                      }}
-                      className="text-[#075E54] font-medium hover:underline cursor-pointer"
-                    >
-                      Sign Up
-                    </button>
-                  </p>
-                ) : (
-                  <p className="text-xs text-[#718096]">
-                    Already registered?{" "}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMode("signin");
-                        setErrorMsg(null);
-                      }}
-                      className="text-[#075E54] font-medium hover:underline cursor-pointer"
-                    >
-                      Sign In
-                    </button>
-                  </p>
-                )}
-              </div>
-            </form>
-          </div>
-        )}
+              </form>
+            </div>
+          )}
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
 }
-

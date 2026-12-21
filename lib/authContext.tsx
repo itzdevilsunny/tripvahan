@@ -4,13 +4,20 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { Profile, UserRole } from "./types";
 
+interface SignUpResult {
+  error: string | null;
+  needsEmailConfirmation?: boolean;
+  accountAlreadyExists?: boolean;
+}
+
 interface AuthContextType {
   user: any | null;
   profile: Profile | null;
   role: UserRole;
   loading: boolean;
-  signUp: (email: string, password: string, fullName: string, role: UserRole, operatorName?: string) => Promise<{ error: string | null }>;
+  signUp: (email: string, password: string, fullName: string, role: UserRole, operatorName?: string) => Promise<SignUpResult>;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  resetPasswordForEmail: (email: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   switchActiveRole: (newRole: UserRole) => void;
   refreshProfile: () => Promise<void>;
@@ -94,7 +101,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     fullName: string,
     chosenRole: UserRole,
     operatorName?: string
-  ): Promise<{ error: string | null }> => {
+  ): Promise<SignUpResult> => {
     // Security restriction: Platform administrator privileges cannot be self-registered
     if (chosenRole === "admin") {
       return {
@@ -103,16 +110,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const safeRole: UserRole = chosenRole === "operator" ? "operator" : "traveller";
+    const cleanEmail = email.trim().toLowerCase();
 
     try {
       const { data, error } = await supabase.auth.signUp({
-        email,
+        email: cleanEmail,
         password,
         options: {
           data: {
-            full_name: fullName,
+            full_name: fullName.trim(),
             role: safeRole,
-            operator_name: safeRole === "operator" ? (operatorName || null) : null,
+            operator_name: safeRole === "operator" ? (operatorName?.trim() || null) : null,
           },
         },
       });
@@ -121,33 +129,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: error.message };
       }
 
-      if (data.user) {
-        // Attempt to create or upsert profile in public.profiles with safe role & unverified operator status
-        try {
-          await supabase.from("profiles").upsert({
-            id: data.user.id,
-            full_name: fullName,
-            email,
-            role: safeRole,
-            operator_name: safeRole === "operator" ? (operatorName || null) : null,
-            verified: false, // Security: All new operators require platform admin approval before quoting
-            rating: safeRole === "operator" ? 4.90 : 5.0,
-            reviews_count: 0,
-          });
-        } catch {
-          // Ignore if table not yet created
-        }
-        await fetchProfile(data.user.id, {
-          full_name: fullName,
-          role: safeRole,
-          operator_name: safeRole === "operator" ? operatorName : undefined,
-          email,
-        });
+      // Supabase returns error:null with empty identities[] when email already exists and confirmation is enabled
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        return { error: null, accountAlreadyExists: true };
       }
 
-      return { error: null };
+      // When email confirmation is enabled, data.session is null — do not claim user is logged in or upsert unauthenticated
+      if (!data.session || !data.user) {
+        return { error: null, needsEmailConfirmation: true };
+      }
+
+      // Authenticated session is active: create/upsert profile cleanly with no fabricated rating
+      const { error: profileErr } = await supabase.from("profiles").upsert({
+        id: data.user.id,
+        full_name: fullName.trim(),
+        email: cleanEmail,
+        role: safeRole,
+        operator_name: safeRole === "operator" ? (operatorName?.trim() || null) : null,
+        verified: false, // Security: All new operators require platform admin approval before quoting
+        rating: 0,
+        reviews_count: 0,
+      });
+
+      if (profileErr) {
+        return { error: `Account created, but profile setup failed: ${profileErr.message}` };
+      }
+
+      await fetchProfile(data.user.id, {
+        full_name: fullName.trim(),
+        role: safeRole,
+        operator_name: safeRole === "operator" ? operatorName?.trim() : undefined,
+        email: cleanEmail,
+      });
+
+      return { error: null, needsEmailConfirmation: false };
     } catch (err: any) {
       return { error: err.message || "Failed to sign up" };
+    }
+  };
+
+  const resetPasswordForEmail = async (email: string): Promise<{ error: string | null }> => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      return { error: "Please enter your email address." };
+    }
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
+      });
+      if (error) {
+        return { error: error.message };
+      }
+      return { error: null };
+    } catch (err: any) {
+      return { error: err.message || "Failed to send password reset email" };
     }
   };
 
@@ -198,6 +233,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         signUp,
         signIn,
+        resetPasswordForEmail,
         signOut,
         switchActiveRole,
         refreshProfile,

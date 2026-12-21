@@ -18,7 +18,7 @@ import { useAuth } from "@/lib/authContext";
 import { CheckCircle2 } from "lucide-react";
 
 export default function Home() {
-  const { role: authRole, switchActiveRole } = useAuth();
+  const { user, role: authRole, switchActiveRole } = useAuth();
   const [role, setRole] = useState<UserRole>("traveller");
   const [currentTab, setCurrentTab] = useState<TabType>("explore");
 
@@ -263,7 +263,7 @@ export default function Home() {
           currentTab={currentTab}
           onTabChange={(tab) => setCurrentTab(tab)}
           role={role}
-          offersCount={offersCount}
+          offersCount={user ? offersCount : 0}
           requestsCount={requestsCount}
         />
       )}

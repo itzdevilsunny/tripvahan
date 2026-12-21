@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { X, ShieldCheck, Car, Compass, Bell, UserCheck, RotateCcw, Settings } from "lucide-react";
 import { UserRole } from "@/lib/types";
 import { useAuth } from "@/lib/authContext";
@@ -53,6 +53,17 @@ export default function SettingsModal({
   onOpenAuth,
 }: SettingsModalProps) {
   const { user, profile, role: authRole } = useAuth();
+
+  // Close on Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const accountRole: UserRole | null = !user
@@ -60,17 +71,32 @@ export default function SettingsModal({
     : profile?.role === "admin" || profile?.role === "operator" || profile?.role === "traveller"
     ? profile.role
     : authRole;
+  const isAdminAccount = accountRole === "admin";
   const isPreviewOverride = Boolean(accountRole && accountRole !== currentRole);
 
+  // Admin workspace option is strictly reserved for authenticated Admin accounts
+  const visibleRoleOptions = ROLE_OPTIONS.filter(
+    (opt) => opt.id !== "admin" || isAdminAccount
+  );
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-md w-full shadow-xl border border-[#E5EAF0] overflow-hidden relative">
+    <div
+      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-modal-title"
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto shadow-xl border border-[#E5EAF0] relative"
+      >
         {/* Header */}
-        <div className="bg-[#075E54] text-white p-5 relative">
+        <div className="bg-[#075E54] text-white p-5 relative sticky top-0 z-10">
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close settings"
+            aria-label="Close modal"
             className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -82,20 +108,22 @@ export default function SettingsModal({
               Settings
             </span>
           </div>
-          <h2 className="text-lg font-semibold tracking-tight">Account & Workspace</h2>
+          <h2 id="settings-modal-title" className="text-lg font-semibold tracking-tight">
+            Account &amp; Workspace
+          </h2>
           <p className="text-xs text-emerald-100/90 mt-0.5">
             Manage your session, notification preferences, and workspace view.
           </p>
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-5">
+        <div className="p-5 space-y-4">
           {/* Account & Session */}
           <div className="p-3.5 rounded-2xl bg-[#F7F8FA] border border-[#E5EAF0] flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 rounded-full bg-[#075E54] text-white flex items-center justify-center font-semibold text-sm shrink-0">
                 {user
-                  ? profile?.full_name?.charAt(0) || user.email?.charAt(0).toUpperCase() || "U"
+                  ? profile?.full_name?.charAt(0) || user.email?.charAt(0)?.toUpperCase() || "U"
                   : <UserCheck className="w-4 h-4" />}
               </div>
               <div className="min-w-0">
@@ -130,20 +158,20 @@ export default function SettingsModal({
             <div>
               <p className="text-xs font-semibold text-[#172B2A]">Top-Bar Notifications</p>
               <p className="text-[11px] text-[#718096] mt-0.5 leading-snug">
-                {accountRole === "admin"
+                {isAdminAccount
                   ? "Enabled for your Admin account in the main header for live compliance and verification alerts."
                   : "Top-bar notification bell alerts are restricted to authenticated Admin accounts."}
               </p>
             </div>
           </div>
 
-          {/* Workspace View / Role Switcher (Moved from main header) */}
+          {/* Workspace View / Role Switcher */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="text-xs font-semibold text-[#172B2A]">Workspace View</h3>
                 <p className="text-[11px] text-[#718096]">
-                  Preview Traveller, Fleet Partner, or Admin consoles. Protected APIs always enforce your real Supabase role.
+                  Preview {isAdminAccount ? "Traveller, Fleet Partner, or Admin" : "Traveller or Fleet Partner"} consoles. Protected APIs always enforce your real Supabase role.
                 </p>
               </div>
               {isPreviewOverride && accountRole && (
@@ -162,7 +190,7 @@ export default function SettingsModal({
             </div>
 
             <div className="space-y-2">
-              {ROLE_OPTIONS.map((opt) => {
+              {visibleRoleOptions.map((opt) => {
                 const Icon = opt.icon;
                 const active = currentRole === opt.id;
                 return (
