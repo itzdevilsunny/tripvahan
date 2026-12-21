@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   formatDurationHours,
   haversineRoadEstimateKm,
+  lookupKnownIndianCoords,
   orderStopsAlongCorridor,
 } from "@/lib/routeUtils";
 
@@ -11,47 +12,129 @@ interface GeocodeResult {
   lat: number;
   lon: number;
   display_name: string;
+  via: "nominatim_live" | "cache" | "known_fallback";
 }
 
-async function fetchNominatim(query: string): Promise<GeocodeResult | null> {
-  try {
-    const cleanQuery = encodeURIComponent(query.trim());
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/search?q=${cleanQuery}&format=json&limit=1&countrycodes=in`,
-      {
-        headers: {
-          "User-Agent": "Tripvahan-TravelApp/1.0 (route-estimate)",
-        },
-        cache: "no-store",
-        signal: AbortSignal.timeout(7000),
-      }
-    );
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (Array.isArray(data) && data.length > 0) {
-      const lat = parseFloat(data[0].lat);
-      const lon = parseFloat(data[0].lon);
-      if (Number.isFinite(lat) && Number.isFinite(lon)) {
-        return {
-          lat,
-          lon,
-          display_name: String(data[0].display_name || query),
-        };
-      }
-    }
-    return null;
-  } catch {
+// In-memory TTL cache (6 hours) to reduce load on public Nominatim from shared egress IPs
+const GEOCODE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const GEOCODE_CACHE_MAX_SIZE = 500;
+const geocodeCache = new Map<string, { value: GeocodeResult; expiresAt: number }>();
+
+function getCachedGeocode(key: string): GeocodeResult | null {
+  const hit = geocodeCache.get(key);
+  if (!hit) return null;
+  if (Date.now() > hit.expiresAt) {
+    geocodeCache.delete(key);
     return null;
   }
+  return { ...hit.value, via: "cache" };
+}
+
+function setCachedGeocode(key: string, value: Omit<GeocodeResult, "via">): void {
+  if (geocodeCache.size >= GEOCODE_CACHE_MAX_SIZE) {
+    const oldestKey = geocodeCache.keys().next().value;
+    if (oldestKey) geocodeCache.delete(oldestKey);
+  }
+  geocodeCache.set(key, {
+    value: { ...value, via: "nominatim_live" },
+    expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS,
+  });
+}
+
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchNominatimWithRetry(
+  query: string
+): Promise<{ result: GeocodeResult | null; rateLimited: boolean; timedOut: boolean }> {
+  const cleanQuery = encodeURIComponent(query.trim());
+  const url = `https://nominatim.openstreetmap.org/search?q=${cleanQuery}&format=json&limit=1&countrycodes=in`;
+  let rateLimited = false;
+  let timedOut = false;
+
+  // Bounded retries (2 attempts total) with brief backoff on 429 / 5xx / network timeout
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: {
+          "User-Agent": "Tripvahan-TravelApp/1.0 (https://tripvahan.vercel.app)",
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(6500),
+      });
+
+      if (res.status === 429) {
+        rateLimited = true;
+        if (attempt === 0) {
+          await delay(350);
+          continue;
+        }
+        return { result: null, rateLimited, timedOut };
+      }
+
+      if (res.status >= 500) {
+        if (attempt === 0) {
+          await delay(300);
+          continue;
+        }
+        return { result: null, rateLimited, timedOut };
+      }
+
+      if (!res.ok) {
+        return { result: null, rateLimited, timedOut };
+      }
+
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        const lat = parseFloat(data[0].lat);
+        const lon = parseFloat(data[0].lon);
+        if (Number.isFinite(lat) && Number.isFinite(lon)) {
+          return {
+            result: {
+              lat,
+              lon,
+              display_name: String(data[0].display_name || query),
+              via: "nominatim_live",
+            },
+            rateLimited,
+            timedOut,
+          };
+        }
+      }
+      return { result: null, rateLimited, timedOut };
+    } catch (err: any) {
+      if (err?.name === "TimeoutError" || err?.name === "AbortError") {
+        timedOut = true;
+      }
+      if (attempt === 0) {
+        await delay(250);
+        continue;
+      }
+    }
+  }
+
+  return { result: null, rateLimited, timedOut };
 }
 
 /**
- * Geocodes Indian locations reliably.
- * If a combined label like "Agra & Taj Mahal" fails, tries its cleaner parts.
+ * Geocodes Indian locations reliably with:
+ * 1) In-memory TTL cache
+ * 2) Bounded Nominatim retry/backoff (countrycodes=in + '&' landmark fallback)
+ * 3) Last-resort coordinate fallback for well-known Indian metros / Golden Triangle stops
  */
-async function geocodeLocation(rawQuery: string): Promise<GeocodeResult | null> {
+async function geocodeLocation(
+  rawQuery: string
+): Promise<{ result: GeocodeResult | null; rateLimited: boolean; timedOut: boolean }> {
   const query = rawQuery.trim();
-  if (!query) return null;
+  if (!query) return { result: null, rateLimited: false, timedOut: false };
+
+  const cacheKey = query.toLowerCase();
+  const cached = getCachedGeocode(cacheKey);
+  if (cached) {
+    return { result: cached, rateLimited: false, timedOut: false };
+  }
 
   const variants: string[] = [];
   const withIndia = /india/i.test(query) ? query : `${query}, India`;
@@ -59,7 +142,6 @@ async function geocodeLocation(rawQuery: string): Promise<GeocodeResult | null> 
 
   if (query.includes("&")) {
     const parts = query.split("&").map((p) => p.trim()).filter(Boolean);
-    // Prefer specific landmark part or city part
     for (const part of parts) {
       variants.push(/india/i.test(part) ? part : `${part}, India`);
     }
@@ -69,15 +151,48 @@ async function geocodeLocation(rawQuery: string): Promise<GeocodeResult | null> 
     if (stripped) variants.push(`${stripped}, India`);
   }
 
+  let anyRateLimited = false;
+  let anyTimedOut = false;
   const seen = new Set<string>();
+
   for (const variant of variants) {
     const key = variant.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    const geo = await fetchNominatim(variant);
-    if (geo) return geo;
+
+    const { result, rateLimited, timedOut } = await fetchNominatimWithRetry(variant);
+    if (rateLimited) anyRateLimited = true;
+    if (timedOut) anyTimedOut = true;
+
+    if (result) {
+      setCachedGeocode(cacheKey, {
+        lat: result.lat,
+        lon: result.lon,
+        display_name: result.display_name,
+      });
+      return { result, rateLimited: anyRateLimited, timedOut: anyTimedOut };
+    }
+
+    // If explicitly rate-limited by Nominatim, skip extra variant hammering and fall back immediately
+    if (rateLimited) break;
   }
-  return null;
+
+  // Last-resort fallback for well-known Indian metros & Golden Triangle / Rajasthan / UP stops
+  const known = lookupKnownIndianCoords(query);
+  if (known) {
+    return {
+      result: {
+        lat: known.lat,
+        lon: known.lon,
+        display_name: known.display_name,
+        via: "known_fallback",
+      },
+      rateLimited: anyRateLimited,
+      timedOut: anyTimedOut,
+    };
+  }
+
+  return { result: null, rateLimited: anyRateLimited, timedOut: anyTimedOut };
 }
 
 export async function GET() {
@@ -119,10 +234,17 @@ export async function POST(req: Request) {
       );
     }
 
-    const [originGeo, destGeo] = await Promise.all([
+    const [originRes, destRes] = await Promise.all([
       geocodeLocation(origin),
       geocodeLocation(destination),
     ]);
+
+    const originGeo = originRes.result;
+    const destGeo = destRes.result;
+    let usedFallbackCoords =
+      originGeo?.via === "known_fallback" || destGeo?.via === "known_fallback";
+    let anyRateLimited = originRes.rateLimited || destRes.rateLimited;
+    let anyTimedOut = originRes.timedOut || destRes.timedOut;
 
     if (!originGeo || !destGeo) {
       return NextResponse.json({
@@ -138,8 +260,14 @@ export async function POST(req: Request) {
         is_order_recommended: true,
         geometry: [],
         source: "geocoding_unresolved",
-        message:
-          "Could not locate one or both cities on OpenStreetMap. Please check the spelling of pickup and destination.",
+        geocoding_source: anyRateLimited
+          ? "rate_limited"
+          : anyTimedOut
+          ? "timeout"
+          : "unresolved",
+        message: anyRateLimited
+          ? "Geocoding service is temporarily rate-limited. Please retry shortly or enter a major Indian city name."
+          : "Could not locate one or both cities on OpenStreetMap. Please check the spelling of pickup and destination.",
       });
     }
 
@@ -153,8 +281,8 @@ export async function POST(req: Request) {
 
     const stopResults = await Promise.all(
       cleanStops.map(async (stopName) => {
-        const geo = await geocodeLocation(stopName);
-        return { stopName, geo };
+        const res = await geocodeLocation(stopName);
+        return { stopName, res };
       })
     );
 
@@ -166,16 +294,25 @@ export async function POST(req: Request) {
     const unresolvedStops: string[] = [];
 
     for (const item of stopResults) {
-      if (item.geo) {
+      if (item.res.rateLimited) anyRateLimited = true;
+      if (item.res.timedOut) anyTimedOut = true;
+      if (item.res.result) {
+        if (item.res.result.via === "known_fallback") usedFallbackCoords = true;
         resolvedStops.push({
           name: item.stopName,
-          coords: [item.geo.lat, item.geo.lon],
-          display_name: item.geo.display_name,
+          coords: [item.res.result.lat, item.res.result.lon],
+          display_name: item.res.result.display_name,
         });
       } else {
         unresolvedStops.push(item.stopName);
       }
     }
+
+    const geocodingSource: "nominatim_live" | "cache" | "known_fallback" = usedFallbackCoords
+      ? "known_fallback"
+      : originGeo.via === "cache" && destGeo.via === "cache"
+      ? "cache"
+      : "nominatim_live";
 
     // Compute recommended pickup -> destination order along the corridor
     const originCoords: [number, number] = [originGeo.lat, originGeo.lon];
@@ -304,6 +441,8 @@ export async function POST(req: Request) {
       is_order_recommended: isOrderRecommended,
       geometry,
       source,
+      geocoding_source: geocodingSource,
+      ...(anyRateLimited ? { nominatim_rate_limited: true } : {}),
     });
   } catch (error: any) {
     return NextResponse.json(

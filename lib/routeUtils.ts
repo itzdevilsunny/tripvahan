@@ -339,3 +339,64 @@ export function getCorridorStopSuggestions(
 
   return [];
 }
+
+export interface KnownPlaceCoords {
+  lat: number;
+  lon: number;
+  display_name: string;
+}
+
+const KNOWN_INDIAN_PLACES: Array<{ keys: string[]; place: KnownPlaceCoords }> = [
+  { keys: ["new delhi", "delhi", "delhi ncr", "ndls"], place: { lat: 28.6139, lon: 77.209, display_name: "New Delhi, Delhi, India" } },
+  { keys: ["gurgaon", "gurugram"], place: { lat: 28.4595, lon: 77.0266, display_name: "Gurugram, Haryana, India" } },
+  { keys: ["noida"], place: { lat: 28.5355, lon: 77.391, display_name: "Noida, Uttar Pradesh, India" } },
+  { keys: ["agra", "taj mahal", "agra fort", "agra & taj mahal"], place: { lat: 27.1751, lon: 78.0421, display_name: "Agra (Taj Mahal), Uttar Pradesh, India" } },
+  { keys: ["fatehpur sikri"], place: { lat: 27.0945, lon: 77.6679, display_name: "Fatehpur Sikri, Uttar Pradesh, India" } },
+  { keys: ["mathura", "vrindavan", "mathura & vrindavan"], place: { lat: 27.4924, lon: 77.6737, display_name: "Mathura, Uttar Pradesh, India" } },
+  { keys: ["bharatpur", "bharatpur bird sanctuary", "keoladeo"], place: { lat: 27.2152, lon: 77.503, display_name: "Bharatpur, Rajasthan, India" } },
+  { keys: ["abhaneri", "abhaneri stepwell", "chand baori"], place: { lat: 27.0074, lon: 76.6063, display_name: "Abhaneri (Chand Baori), Rajasthan, India" } },
+  { keys: ["jaipur", "jaipur city", "pink city"], place: { lat: 26.9124, lon: 75.7873, display_name: "Jaipur, Rajasthan, India" } },
+  { keys: ["udaipur"], place: { lat: 24.5854, lon: 73.7125, display_name: "Udaipur, Rajasthan, India" } },
+  { keys: ["jodhpur"], place: { lat: 26.2389, lon: 73.0243, display_name: "Jodhpur, Rajasthan, India" } },
+  { keys: ["ajmer", "pushkar"], place: { lat: 26.4499, lon: 74.6399, display_name: "Ajmer, Rajasthan, India" } },
+  { keys: ["ranthambore", "sawai madhopur"], place: { lat: 26.0173, lon: 76.5026, display_name: "Ranthambore, Rajasthan, India" } },
+  { keys: ["mumbai"], place: { lat: 19.076, lon: 72.8777, display_name: "Mumbai, Maharashtra, India" } },
+  { keys: ["pune"], place: { lat: 18.5204, lon: 73.8567, display_name: "Pune, Maharashtra, India" } },
+  { keys: ["bengaluru", "bangalore"], place: { lat: 12.9716, lon: 77.5946, display_name: "Bengaluru, Karnataka, India" } },
+  { keys: ["mysuru", "mysore"], place: { lat: 12.2958, lon: 76.6394, display_name: "Mysuru, Karnataka, India" } },
+  { keys: ["hyderabad"], place: { lat: 17.385, lon: 78.4867, display_name: "Hyderabad, Telangana, India" } },
+  { keys: ["chennai"], place: { lat: 13.0827, lon: 80.2707, display_name: "Chennai, Tamil Nadu, India" } },
+  { keys: ["kolkata"], place: { lat: 22.5726, lon: 88.3639, display_name: "Kolkata, West Bengal, India" } },
+  { keys: ["ahmedabad"], place: { lat: 23.0225, lon: 72.5714, display_name: "Ahmedabad, Gujarat, India" } },
+  { keys: ["goa", "panaji"], place: { lat: 15.4909, lon: 73.8278, display_name: "Panaji, Goa, India" } },
+  { keys: ["chandigarh"], place: { lat: 30.7333, lon: 76.7794, display_name: "Chandigarh, India" } },
+  { keys: ["shimla"], place: { lat: 31.1048, lon: 77.1734, display_name: "Shimla, Himachal Pradesh, India" } },
+  { keys: ["manali"], place: { lat: 32.2432, lon: 77.1892, display_name: "Manali, Himachal Pradesh, India" } },
+  { keys: ["rishikesh"], place: { lat: 30.0869, lon: 78.2676, display_name: "Rishikesh, Uttarakhand, India" } },
+  { keys: ["haridwar"], place: { lat: 29.9457, lon: 78.1642, display_name: "Haridwar, Uttarakhand, India" } },
+  { keys: ["dehradun"], place: { lat: 30.3165, lon: 78.0322, display_name: "Dehradun, Uttarakhand, India" } },
+  { keys: ["varanasi", "kashi", "banaras"], place: { lat: 25.3176, lon: 82.9739, display_name: "Varanasi, Uttar Pradesh, India" } },
+  { keys: ["lucknow"], place: { lat: 26.8467, lon: 80.9462, display_name: "Lucknow, Uttar Pradesh, India" } },
+  { keys: ["amritsar"], place: { lat: 31.634, lon: 74.8723, display_name: "Amritsar, Punjab, India" } },
+  { keys: ["kochi", "cochin"], place: { lat: 9.9312, lon: 76.2673, display_name: "Kochi, Kerala, India" } },
+];
+
+/**
+ * Last-resort coordinate lookup for major Indian metros and popular Golden Triangle /
+ * Rajasthan / UP tourist stops when public Nominatim is rate-limited (429) or unreachable.
+ */
+export function lookupKnownIndianCoords(rawQuery: string): KnownPlaceCoords | null {
+  const normalized = String(rawQuery || "")
+    .toLowerCase()
+    .replace(/,\s*india\b/g, "")
+    .replace(/\(.*?\)/g, "")
+    .trim();
+  if (!normalized) return null;
+
+  for (const entry of KNOWN_INDIAN_PLACES) {
+    if (entry.keys.some((k) => normalized === k || normalized.includes(k))) {
+      return entry.place;
+    }
+  }
+  return null;
+}
