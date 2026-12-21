@@ -381,6 +381,10 @@ export default function PlanTripView({
     }
 
     if (!user) {
+      showToast(
+        "Please sign in to publish your trip request — your route, stops, and preferences are preserved.",
+        "info"
+      );
       setShowAuthModal(true);
       return;
     }
@@ -1069,6 +1073,22 @@ export default function PlanTripView({
         </div>
       )}
 
+      {/* Sign-in clarity notice when unauthenticated */}
+      {!user && (
+        <div className="p-3 bg-[#F0FAF6] border border-[#075E54]/20 rounded-xl text-xs text-[#172B2A] flex items-center justify-between gap-2">
+          <span>
+            Sign in required to publish your trip request. Your route and preferences stay saved on this screen.
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowAuthModal(true)}
+            className="text-[#075E54] font-semibold hover:underline shrink-0 cursor-pointer"
+          >
+            Sign In
+          </button>
+        </div>
+      )}
+
       {/* Primary Action Button matching Column 4 mockup */}
       <div className="space-y-2 pt-2">
         <button
@@ -1079,6 +1099,8 @@ export default function PlanTripView({
         >
           {isSubmitting ? (
             <span>Publishing to Fleet Partners...</span>
+          ) : !user ? (
+            <span>Sign In to Publish Trip Request →</span>
           ) : (
             <>
               <span>Submit Quote →</span>

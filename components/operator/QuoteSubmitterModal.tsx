@@ -18,6 +18,7 @@ import {
 import { Quotation, TripRequest, Vehicle } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
 import { useAuth } from "@/lib/authContext";
+import { useToast } from "@/components/common/ToastProvider";
 import AuthModal from "@/components/common/AuthModal";
 
 interface QuoteSubmitterModalProps {
@@ -32,6 +33,7 @@ export default function QuoteSubmitterModal({
   onQuotationSubmitted,
 }: QuoteSubmitterModalProps) {
   const { user, profile } = useAuth();
+  const { showToast } = useToast();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>("");
@@ -86,6 +88,10 @@ export default function QuoteSubmitterModal({
   const handleSubmit = async () => {
     setErrorMsg(null);
     if (!user) {
+      showToast(
+        "Please sign in as a verified Fleet Partner to submit your quotation — your quote amounts are preserved.",
+        "info"
+      );
       setShowAuthModal(true);
       return;
     }

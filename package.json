@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "test": "node --test scripts/test-marketplace.js",
     "test:expiry": "node scripts/test-document-expiry.js",
+    "test:rates": "node scripts/test-rate-cards.js",
     "test:staging": "node scripts/test-staging-integration.js",
     "test:e2e": "node scripts/test-e2e-marketplace-lifecycle.js"
   },

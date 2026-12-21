@@ -90,21 +90,137 @@ export interface PartnerCostEstimate {
   rangeMax: number;
 }
 
+export interface SavedPartnerRateCard {
+  id: string;
+  operator_id: string;
+  vehicle_id?: string | null;
+  vehicle_category: VehicleRateCard["id"];
+  rate_per_km: number;
+  min_km_per_day: number;
+  driver_allowance_per_day: number;
+  toll_factor_per_km?: number;
+  night_charge_per_night?: number;
+  state_permit_notes?: string | null;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface RateCardValidationResult {
+  valid: boolean;
+  errors: string[];
+  sanitized?: {
+    vehicle_category: VehicleRateCard["id"];
+    vehicle_id: string | null;
+    rate_per_km: number;
+    min_km_per_day: number;
+    driver_allowance_per_day: number;
+    toll_factor_per_km: number;
+    night_charge_per_night: number;
+    state_permit_notes: string | null;
+    is_active: boolean;
+  };
+}
+
+const VALID_RATE_CATEGORIES = new Set<VehicleRateCard["id"]>(["sedan", "suv", "tempo", "coach"]);
+
+export function validateRateCardInput(input: any): RateCardValidationResult {
+  const errors: string[] = [];
+  const rawCategory = String(input?.vehicle_category || "").trim().toLowerCase() as VehicleRateCard["id"];
+  if (!VALID_RATE_CATEGORIES.has(rawCategory)) {
+    errors.push("vehicle_category must be one of: sedan, suv, tempo, coach");
+  }
+
+  const ratePerKm = Number(input?.rate_per_km);
+  if (!Number.isFinite(ratePerKm) || ratePerKm <= 0 || ratePerKm > 500) {
+    errors.push("rate_per_km must be greater than 0 and at most 500");
+  }
+
+  const minKmPerDay = Number(input?.min_km_per_day ?? 250);
+  if (!Number.isFinite(minKmPerDay) || minKmPerDay < 0 || minKmPerDay > 1000) {
+    errors.push("min_km_per_day must be between 0 and 1000");
+  }
+
+  const driverAllowance = Number(input?.driver_allowance_per_day ?? 0);
+  if (!Number.isFinite(driverAllowance) || driverAllowance < 0 || driverAllowance > 10000) {
+    errors.push("driver_allowance_per_day must be between 0 and 10000");
+  }
+
+  const tollFactor = Number(input?.toll_factor_per_km ?? PARTNER_RATE_CARDS[rawCategory]?.tollFactorPerKm ?? 1.5);
+  if (!Number.isFinite(tollFactor) || tollFactor < 0 || tollFactor > 50) {
+    errors.push("toll_factor_per_km must be between 0 and 50");
+  }
+
+  const nightCharge = Number(input?.night_charge_per_night ?? 0);
+  if (!Number.isFinite(nightCharge) || nightCharge < 0 || nightCharge > 5000) {
+    errors.push("night_charge_per_night must be between 0 and 5000");
+  }
+
+  const vehicleIdRaw = input?.vehicle_id ? String(input.vehicle_id).trim() : "";
+  const notesRaw = input?.state_permit_notes ? String(input.state_permit_notes).trim().slice(0, 280) : "";
+
+  if (errors.length > 0) {
+    return { valid: false, errors };
+  }
+
+  return {
+    valid: true,
+    errors: [],
+    sanitized: {
+      vehicle_category: rawCategory,
+      vehicle_id: vehicleIdRaw || null,
+      rate_per_km: Math.round(ratePerKm * 100) / 100,
+      min_km_per_day: Math.round(minKmPerDay),
+      driver_allowance_per_day: Math.round(driverAllowance * 100) / 100,
+      toll_factor_per_km: Math.round(tollFactor * 100) / 100,
+      night_charge_per_night: Math.round(nightCharge * 100) / 100,
+      state_permit_notes: notesRaw || null,
+      is_active: input?.is_active !== false,
+    },
+  };
+}
+
 export function estimatePartnerCost(params: {
   oneWayDistanceKm: number;
   duration: string;
   circuitType: string;
   tier: VehicleRateCard["id"];
+  customRateCard?: Partial<Pick<VehicleRateCard, "ratePerKm" | "minKmPerDay" | "driverAllowancePerDay" | "tollFactorPerKm">> & {
+    nightChargePerNight?: number;
+  };
 }): PartnerCostEstimate {
-  const rateCard = PARTNER_RATE_CARDS[params.tier] || PARTNER_RATE_CARDS.suv;
+  const baseCard = PARTNER_RATE_CARDS[params.tier] || PARTNER_RATE_CARDS.suv;
+  const rateCard: VehicleRateCard = {
+    ...baseCard,
+    ratePerKm:
+      typeof params.customRateCard?.ratePerKm === "number" && params.customRateCard.ratePerKm > 0
+        ? params.customRateCard.ratePerKm
+        : baseCard.ratePerKm,
+    minKmPerDay:
+      typeof params.customRateCard?.minKmPerDay === "number" && params.customRateCard.minKmPerDay >= 0
+        ? params.customRateCard.minKmPerDay
+        : baseCard.minKmPerDay,
+    driverAllowancePerDay:
+      typeof params.customRateCard?.driverAllowancePerDay === "number" &&
+      params.customRateCard.driverAllowancePerDay >= 0
+        ? params.customRateCard.driverAllowancePerDay
+        : baseCard.driverAllowancePerDay,
+    tollFactorPerKm:
+      typeof params.customRateCard?.tollFactorPerKm === "number" &&
+      params.customRateCard.tollFactorPerKm >= 0
+        ? params.customRateCard.tollFactorPerKm
+        : baseCard.tollFactorPerKm,
+  };
   const days = parseTripDays(params.duration);
+  const nights = Math.max(0, days - 1);
   const isRoundTrip = /round|circuit|multi/i.test(params.circuitType);
   const actualKm = isRoundTrip ? params.oneWayDistanceKm * 2 : params.oneWayDistanceKm;
   const minBillableKm = days * rateCard.minKmPerDay;
   const billableKm = Math.max(actualKm, minBillableKm);
 
   const fuelAndVehicle = Math.round(billableKm * rateCard.ratePerKm);
-  const driverAllowance = Math.round(days * rateCard.driverAllowancePerDay);
+  const nightCharges = Math.round(nights * (params.customRateCard?.nightChargePerNight || 0));
+  const driverAllowance = Math.round(days * rateCard.driverAllowancePerDay) + nightCharges;
   const estimatedTolls = Math.round(actualKm * rateCard.tollFactorPerKm);
   const total = fuelAndVehicle + driverAllowance + estimatedTolls;
 

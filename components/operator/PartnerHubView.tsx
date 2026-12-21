@@ -22,6 +22,7 @@ import { DESTINATION_IMAGES, VEHICLE_IMAGES, getDestinationImage, getVehicleImag
 import QuoteSubmitterModal from "./QuoteSubmitterModal";
 import OperatorDocumentManager from "./OperatorDocumentManager";
 import TripSheetModal from "./TripSheetModal";
+import PartnerRateCardEditor from "./PartnerRateCardEditor";
 import AuthModal from "@/components/common/AuthModal";
 
 export default function PartnerHubView() {
@@ -474,6 +475,9 @@ export default function PartnerHubView() {
           </div>
         )}
       </div>
+
+      {/* 5b. Supabase-backed Partner Rate Card Editor */}
+      <PartnerRateCardEditor />
 
       {/* 6. Confirmed Operator Bookings */}
       {bookings.length > 0 && (
