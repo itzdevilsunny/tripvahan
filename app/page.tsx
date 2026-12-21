@@ -173,6 +173,7 @@ export default function Home() {
                 onPublished={handleTripPublished}
                 initialCircuit={selectedCircuit}
                 onClearInitialCircuit={() => setSelectedCircuit(null)}
+                onNavigateTab={(tab) => setCurrentTab(tab)}
               />
             )}
 
@@ -222,6 +223,7 @@ export default function Home() {
                 onPublished={handleTripPublished}
                 initialCircuit={selectedCircuit}
                 onClearInitialCircuit={() => setSelectedCircuit(null)}
+                onNavigateTab={(tab) => setCurrentTab(tab)}
               />
             )}
 

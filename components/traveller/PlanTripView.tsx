@@ -36,7 +36,10 @@ import {
 } from "@/lib/routeUtils";
 import { useToast } from "@/components/common/ToastProvider";
 import AuthModal from "@/components/common/AuthModal";
-import AiTripPlannerModal, { TransferredAiPlan } from "./AiTripPlannerModal";
+import AiTripPlannerModal, {
+  AssistantTabTarget,
+  TransferredAiPlan,
+} from "./AiTripPlannerModal";
 import RouteMapCostPanel, { RouteEstimateData } from "./RouteMapCostPanel";
 
 export interface InitialCircuit {
@@ -54,12 +57,14 @@ interface PlanTripViewProps {
   onPublished: (trip: TripRequest) => void;
   initialCircuit?: InitialCircuit | null;
   onClearInitialCircuit?: () => void;
+  onNavigateTab?: (tab: AssistantTabTarget) => void;
 }
 
 export default function PlanTripView({
   onPublished,
   initialCircuit,
   onClearInitialCircuit,
+  onNavigateTab,
 }: PlanTripViewProps) {
   const { user, profile } = useAuth();
   const { showToast } = useToast();
@@ -1136,11 +1141,21 @@ export default function PlanTripView({
       {/* Auth Modal for unauthenticated trip publication */}
       <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
 
-      {/* AI Trip Planner Modal */}
+      {/* Tripvahan Assistant Modal */}
       <AiTripPlannerModal
         isOpen={showAiModal}
         onClose={() => setShowAiModal(false)}
         onTransferToForm={handleAiPlanTransferred}
+        onNavigateTab={onNavigateTab}
+        activeTripContext={{
+          origin,
+          destination,
+          stops,
+          distance_km: distanceKm,
+          duration,
+          travellers_count: totalPax,
+          target_budget: effectiveTargetBudget,
+        }}
       />
     </div>
   );
