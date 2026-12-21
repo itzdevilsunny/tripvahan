@@ -64,7 +64,19 @@ export default function PartnerHubView() {
     const bList = await dataService.getBookings();
     setBookings(bList);
     const tList = await dataService.getTripRequests();
-    setRecentTrips(tList.slice(0, 3));
+    // Sort open trip requests that match this partner's fleet capacity first
+    const openTrips = tList.filter((t) => !t.status || String(t.status).toLowerCase() === "open");
+    const sourceTrips = openTrips.length > 0 ? openTrips : tList;
+    const sorted = [...sourceTrips].sort((a, b) => {
+      const aMatch = vList.some(
+        (v) => v.seating_capacity >= a.travellers_count && v.luggage_capacity >= (a.luggage_bags || 0)
+      );
+      const bMatch = vList.some(
+        (v) => v.seating_capacity >= b.travellers_count && v.luggage_capacity >= (b.luggage_bags || 0)
+      );
+      return Number(bMatch) - Number(aMatch);
+    });
+    setRecentTrips(sorted.slice(0, 8));
     setLoading(false);
   };
 

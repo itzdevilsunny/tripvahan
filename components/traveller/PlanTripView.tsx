@@ -35,6 +35,7 @@ import {
   inferVehicleTier,
 } from "@/lib/routeUtils";
 import { useToast } from "@/components/common/ToastProvider";
+import { SavedTripDraft, saveTripDraft } from "@/lib/tripDrafts";
 import AuthModal from "@/components/common/AuthModal";
 import AiTripPlannerModal, {
   AssistantTabTarget,
@@ -58,6 +59,8 @@ interface PlanTripViewProps {
   initialCircuit?: InitialCircuit | null;
   onClearInitialCircuit?: () => void;
   onNavigateTab?: (tab: AssistantTabTarget) => void;
+  loadedDraft?: SavedTripDraft | null;
+  onClearLoadedDraft?: () => void;
 }
 
 export default function PlanTripView({
@@ -65,6 +68,8 @@ export default function PlanTripView({
   initialCircuit,
   onClearInitialCircuit,
   onNavigateTab,
+  loadedDraft,
+  onClearLoadedDraft,
 }: PlanTripViewProps) {
   const { user, profile } = useAuth();
   const { showToast } = useToast();
@@ -78,6 +83,7 @@ export default function PlanTripView({
   const [distanceKm, setDistanceKm] = useState(680);
   const [oneWayDistanceKm, setOneWayDistanceKm] = useState(340);
   const [routeVerified, setRouteVerified] = useState(false);
+  const [isRouteUpdating, setIsRouteUpdating] = useState(false);
   const [stopDistanceMap, setStopDistanceMap] = useState<
     Record<string, { fromPickupKm?: number; legKm?: number; legDuration?: string }>
   >({});
@@ -130,6 +136,32 @@ export default function PlanTripView({
       setRouteNote(`Pre-loaded from curated circuit: ${initialCircuit.title || initialCircuit.destination}`);
     }
   }, [initialCircuit]);
+
+  // Synchronize when a saved draft is loaded from Settings -> Saved Trip Drafts
+  React.useEffect(() => {
+    if (!loadedDraft) return;
+    setOrigin(loadedDraft.origin);
+    setDestination(loadedDraft.destination);
+    setStops(Array.isArray(loadedDraft.stops) ? loadedDraft.stops : []);
+    setCircuitType(loadedDraft.circuit_type || "Multi-day circuit");
+    setDuration(loadedDraft.duration || "3 Days, 2 Nights");
+    if (loadedDraft.distance_km > 0) setDistanceKm(loadedDraft.distance_km);
+    if (loadedDraft.start_date) setStartDate(loadedDraft.start_date);
+    if (loadedDraft.end_date) setEndDate(loadedDraft.end_date);
+    if (loadedDraft.pickup_time) setPickupTime(loadedDraft.pickup_time);
+    if (loadedDraft.pickup_address) setPickupAddress(loadedDraft.pickup_address);
+    setAdults(Math.max(1, loadedDraft.adults_count || 1));
+    setChildren(Math.max(0, loadedDraft.children_count || 0));
+    setSeniors(Math.max(0, loadedDraft.seniors_count || 0));
+    setTrolleys(Math.max(0, loadedDraft.luggage_bags || 0));
+    setDuffles(0);
+    if (loadedDraft.target_budget > 0) setTargetBudget(loadedDraft.target_budget);
+    if (Array.isArray(loadedDraft.amenities)) setAmenities(loadedDraft.amenities);
+    setRouteNote(`Loaded saved draft: ${loadedDraft.title}`);
+    showToast(`Loaded draft: ${loadedDraft.title}`, "info");
+    onClearLoadedDraft?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadedDraft]);
 
   // Passengers & Luggage
   const [adults, setAdults] = useState(6);
@@ -434,7 +466,31 @@ export default function PlanTripView({
   };
 
   const handleSaveDraft = () => {
+    if (!origin.trim() || !destination.trim()) {
+      showToast("Enter pickup and destination cities before saving a draft.", "error");
+      return;
+    }
+    saveTripDraft({
+      title: `${origin.trim()} → ${destination.trim()}`,
+      origin: origin.trim(),
+      destination: destination.trim(),
+      stops,
+      circuit_type: circuitType,
+      duration,
+      distance_km: distanceKm,
+      start_date: startDate,
+      end_date: endDate,
+      pickup_time: pickupTime,
+      pickup_address: pickupAddress,
+      adults_count: adults,
+      children_count: children,
+      seniors_count: seniors,
+      luggage_bags: totalBags,
+      target_budget: effectiveTargetBudget,
+      amenities,
+    });
     setDraftSaved(true);
+    showToast("Saved to Settings → Saved Trip Drafts!", "success");
     setTimeout(() => setDraftSaved(false), 2500);
   };
 
@@ -595,10 +651,18 @@ export default function PlanTripView({
 
       {/* 3. Route Details Panel with Connected Vertical Tracker matching Column 4 mockup */}
       <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E5EAF0] shadow-xs space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#718096]">
-            Route Details
-          </h2>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#718096]">
+              Route Details
+            </h2>
+            {isRouteUpdating && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#075E54] bg-[#DDF7ED] px-2 py-0.5 rounded-full">
+                <RefreshCw className="w-2.5 h-2.5 animate-spin" />
+                Updating route...
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -804,6 +868,7 @@ export default function PlanTripView({
         totalPax={totalPax}
         totalBags={totalBags}
         onDistanceResolved={handleRouteResolved}
+        onRouteLoadingChange={setIsRouteUpdating}
         onApplyRecommendedOrder={(ordered) => {
           setStops(ordered);
           showToast("Stops reordered along pickup → destination route", "success");

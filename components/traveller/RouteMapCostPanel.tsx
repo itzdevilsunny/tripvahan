@@ -62,6 +62,7 @@ interface RouteMapCostPanelProps {
   totalPax?: number;
   totalBags?: number;
   onDistanceResolved?: (distanceKm: number, oneWayKm: number, data: RouteEstimateData) => void;
+  onRouteLoadingChange?: (loading: boolean) => void;
   onApplyRecommendedOrder?: (orderedStops: string[]) => void;
 }
 
@@ -74,6 +75,7 @@ export default function RouteMapCostPanel({
   totalPax = 4,
   totalBags = 4,
   onDistanceResolved,
+  onRouteLoadingChange,
   onApplyRecommendedOrder,
 }: RouteMapCostPanelProps) {
   const { showToast } = useToast();
@@ -94,6 +96,7 @@ export default function RouteMapCostPanel({
   const fetchRoute = useCallback(async () => {
     if (!origin.trim() || !destination.trim()) return;
     setLoading(true);
+    onRouteLoadingChange?.(true);
     setError(null);
     try {
       const res = await fetch("/api/route-estimate", {
@@ -137,6 +140,7 @@ export default function RouteMapCostPanel({
       setEstimate(null);
     } finally {
       setLoading(false);
+      onRouteLoadingChange?.(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [origin, destination, stopsKey, circuitType]);

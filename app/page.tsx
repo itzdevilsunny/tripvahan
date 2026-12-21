@@ -15,12 +15,16 @@ import AdminVerificationDashboard from "@/components/admin/AdminVerificationDash
 import { Booking, Quotation, TripRequest, UserRole } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
 import { useAuth } from "@/lib/authContext";
+import { SavedTripDraft, deleteTripDraft } from "@/lib/tripDrafts";
+import AuthModal from "@/components/common/AuthModal";
 import { CheckCircle2 } from "lucide-react";
 
 export default function Home() {
-  const { user, role: authRole, switchActiveRole } = useAuth();
+  const { user, profile, role: authRole, switchActiveRole } = useAuth();
   const [role, setRole] = useState<UserRole>("traveller");
   const [currentTab, setCurrentTab] = useState<TabType>("explore");
+  const [loadedDraft, setLoadedDraft] = useState<SavedTripDraft | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
 
   // Selection states
   const [activeTrip, setActiveTrip] = useState<TripRequest | null>(null);
@@ -133,12 +137,68 @@ export default function Home() {
     setCurrentTab("plan");
   };
 
+  // Load saved draft from Settings into Plan Trip
+  const handleLoadDraft = (draft: SavedTripDraft) => {
+    setRole("traveller");
+    switchActiveRole("traveller");
+    setLoadedDraft(draft);
+    setCurrentTab("plan");
+  };
+
+  // Submit saved draft directly as a Trip Query (authenticated)
+  const handleSubmitDraft = async (draft: SavedTripDraft) => {
+    if (!user) {
+      setLoadedDraft(draft);
+      setCurrentTab("plan");
+      showToast("Please sign in to submit your saved trip query — draft loaded into Plan Trip.");
+      setShowAuthModal(true);
+      return;
+    }
+    try {
+      const pax = Math.max(
+        1,
+        (draft.adults_count || 0) + (draft.children_count || 0) + (draft.seniors_count || 0)
+      );
+      const newTrip = await dataService.createTripRequest({
+        traveler_id: user.id,
+        traveler_name: profile?.full_name || user?.email?.split("@")[0] || "Group Traveller",
+        circuit_title: draft.title || `${draft.origin} → ${draft.destination}`,
+        origin: draft.origin,
+        destination: draft.destination,
+        stops: draft.stops || [],
+        circuit_type: draft.circuit_type || "Multi-day circuit",
+        distance_km: draft.distance_km || 0,
+        start_date: draft.start_date,
+        end_date: draft.end_date,
+        duration: draft.duration,
+        pickup_time: draft.pickup_time,
+        pickup_address: draft.pickup_address,
+        travellers_count: pax,
+        adults_count: draft.adults_count || pax,
+        children_count: draft.children_count || 0,
+        seniors_count: draft.seniors_count || 0,
+        luggage_bags: draft.luggage_bags || 0,
+        matched_vehicle_class: pax <= 4 ? "Executive Sedan" : pax <= 7 ? "Innova Crysta / SUV" : "Tempo Traveller",
+        indicative_budget_min: Math.round((draft.target_budget || 15000) * 0.9),
+        indicative_budget_max: Math.round((draft.target_budget || 15000) * 1.1),
+        target_budget: draft.target_budget || 15000,
+        amenities: draft.amenities || [],
+      });
+      deleteTripDraft(draft.id);
+      handleTripPublished(newTrip);
+    } catch (err: any) {
+      showToast(err?.message || "Failed to submit trip query from draft.");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#F7F8FA] flex flex-col text-[#172B2A] selection:bg-[#DDF7ED] selection:text-[#075E54]">
       {/* Sticky Header with Admin-only Notifications, Settings & Auth */}
       <Header
         currentRole={role}
         onRoleChange={handleRoleChange}
+        onLoadDraft={handleLoadDraft}
+        onSubmitDraft={handleSubmitDraft}
         unreadCount={0}
       />
 
@@ -174,6 +234,8 @@ export default function Home() {
                 initialCircuit={selectedCircuit}
                 onClearInitialCircuit={() => setSelectedCircuit(null)}
                 onNavigateTab={(tab) => setCurrentTab(tab)}
+                loadedDraft={loadedDraft}
+                onClearLoadedDraft={() => setLoadedDraft(null)}
               />
             )}
 
@@ -224,6 +286,8 @@ export default function Home() {
                 initialCircuit={selectedCircuit}
                 onClearInitialCircuit={() => setSelectedCircuit(null)}
                 onNavigateTab={(tab) => setCurrentTab(tab)}
+                loadedDraft={loadedDraft}
+                onClearLoadedDraft={() => setLoadedDraft(null)}
               />
             )}
 
@@ -269,6 +333,9 @@ export default function Home() {
           requestsCount={requestsCount}
         />
       )}
+
+      {/* Auth Modal triggered when submitting a draft while logged out */}
+      <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
     </div>
   );
 }

@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect } from "react";
-import { X, ShieldCheck, Car, Compass, Bell, UserCheck, RotateCcw, Settings } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { X, ShieldCheck, Car, Compass, Bell, UserCheck, RotateCcw, Settings, BookmarkCheck, Trash2, Send, Upload } from "lucide-react";
 import { UserRole } from "@/lib/types";
 import { useAuth } from "@/lib/authContext";
+import { SavedTripDraft, deleteTripDraft, loadSavedDrafts } from "@/lib/tripDrafts";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -11,6 +12,8 @@ interface SettingsModalProps {
   currentRole: UserRole;
   onRoleChange: (role: UserRole) => void;
   onOpenAuth: () => void;
+  onLoadDraft?: (draft: SavedTripDraft) => void;
+  onSubmitDraft?: (draft: SavedTripDraft) => void;
 }
 
 const ROLE_OPTIONS: {
@@ -51,8 +54,19 @@ export default function SettingsModal({
   currentRole,
   onRoleChange,
   onOpenAuth,
+  onLoadDraft,
+  onSubmitDraft,
 }: SettingsModalProps) {
   const { user, profile, role: authRole } = useAuth();
+  const [savedDrafts, setSavedDrafts] = useState<SavedTripDraft[]>([]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setSavedDrafts(loadSavedDrafts());
+    const refreshDrafts = () => setSavedDrafts(loadSavedDrafts());
+    window.addEventListener("tripvahan:drafts-updated", refreshDrafts);
+    return () => window.removeEventListener("tripvahan:drafts-updated", refreshDrafts);
+  }, [isOpen]);
 
   // Close on Escape key
   useEffect(() => {
@@ -163,6 +177,83 @@ export default function SettingsModal({
                   : "Top-bar notification bell alerts are restricted to authenticated Admin accounts."}
               </p>
             </div>
+          </div>
+
+          {/* Saved Trip Drafts */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <BookmarkCheck className="w-3.5 h-3.5 text-[#075E54]" />
+                <h3 className="text-xs font-semibold text-[#172B2A]">Saved Trip Drafts</h3>
+              </div>
+              <span className="text-[10px] text-[#718096]">Saved on this device</span>
+            </div>
+
+            {savedDrafts.length === 0 ? (
+              <div className="p-3 rounded-2xl bg-[#F7F8FA] border border-[#E5EAF0] text-[11px] text-[#718096]">
+                No saved drafts yet. Click <strong>Save Trip Plan as Draft</strong> in Plan Trip to keep a draft here.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-48 overflow-y-auto pr-0.5">
+                {savedDrafts.map((draft) => {
+                  const pax = (draft.adults_count || 0) + (draft.children_count || 0) + (draft.seniors_count || 0);
+                  return (
+                    <div
+                      key={draft.id}
+                      className="p-3 rounded-2xl bg-[#F7F8FA] border border-[#E5EAF0] space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-[#172B2A] truncate">
+                            {draft.title || `${draft.origin} → ${draft.destination}`}
+                          </p>
+                          <p className="text-[10px] text-[#718096] truncate">
+                            {draft.stops.length > 0 ? `Via ${draft.stops.join(", ")} · ` : ""}
+                            {draft.duration} · {pax} pax · ₹{Number(draft.target_budget || 0).toLocaleString("en-IN")}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSavedDrafts(deleteTripDraft(draft.id))}
+                          aria-label={`Delete draft ${draft.title}`}
+                          className="p-1 text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {onLoadDraft && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onLoadDraft(draft);
+                              onClose();
+                            }}
+                            className="flex-1 py-1.5 px-2.5 rounded-lg bg-white border border-[#E5EAF0] hover:border-[#075E54] text-[11px] font-semibold text-[#172B2A] flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <Upload className="w-3 h-3 text-[#075E54]" />
+                            Load
+                          </button>
+                        )}
+                        {onSubmitDraft && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSubmitDraft(draft);
+                              onClose();
+                            }}
+                            className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#075E54] hover:bg-[#064e46] text-[11px] font-semibold text-white flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <Send className="w-3 h-3" />
+                            Submit Query
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Workspace View / Role Switcher */}

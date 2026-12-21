@@ -7,11 +7,14 @@ import { useAuth } from "@/lib/authContext";
 import { useRealtimeNotifications } from "@/lib/useRealtimeNotifications";
 import AuthModal from "./common/AuthModal";
 import SettingsModal from "./common/SettingsModal";
+import { SavedTripDraft } from "@/lib/tripDrafts";
 
 interface HeaderProps {
   currentRole: UserRole;
   onRoleChange: (role: UserRole) => void;
   onOpenDbModal?: () => void;
+  onLoadDraft?: (draft: SavedTripDraft) => void;
+  onSubmitDraft?: (draft: SavedTripDraft) => void;
   unreadCount?: number;
 }
 
@@ -28,6 +31,8 @@ function formatRelativeTime(iso: string): string {
 export default function Header({
   currentRole,
   onRoleChange,
+  onLoadDraft,
+  onSubmitDraft,
   unreadCount: externalUnreadCount = 0,
 }: HeaderProps) {
   const { user, profile } = useAuth();
@@ -254,6 +259,8 @@ export default function Header({
         currentRole={currentRole}
         onRoleChange={onRoleChange}
         onOpenAuth={() => setShowAuthModal(true)}
+        onLoadDraft={onLoadDraft}
+        onSubmitDraft={onSubmitDraft}
       />
     </>
   );
