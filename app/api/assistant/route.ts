@@ -53,12 +53,12 @@ function detectIntent(message: string): "app_help" | "budget_analysis" | "trip_d
       lower
     );
   const hasBudgetOrFleetWords =
-    /\b(budget|quotation|quote|compare|better|which cab|which fleet|which vehicle|sedan|suv|innova|tempo|urbania|coach|rate card|per km|₹|rs\.?|inr|cheapest|afford)\b/.test(
+    /\b(budget|quotation|quote|compare|better|which cab|which fleet|which vehicle|sedan|suv|innova|tempo|urbania|coach|rate card|per km|₹|rs\.?|inr|cheapest|afford|under|below|within)\b/.test(
       lower
     );
 
   if (hasHelpWords && !hasRoutePattern) return "app_help";
-  if (hasBudgetOrFleetWords && !/\b(plan|draft|book|create|schedule|itinerary)\b/.test(lower)) {
+  if (hasBudgetOrFleetWords && (hasRoutePattern || !/\b(create|schedule)\b/.test(lower))) {
     return "budget_analysis";
   }
   if (hasRoutePattern || /\b(plan|draft|book|trip|itinerary|days?|people|pax|travellers|bags|luggage)\b/.test(lower)) {
@@ -69,9 +69,13 @@ function detectIntent(message: string): "app_help" | "budget_analysis" | "trip_d
 
 function extractBudgetInr(text: string): number {
   const cleaned = text.replace(/,/g, "");
-  const kMatch = cleaned.match(/(?:₹|rs\.?|inr|budget(?:\s*(?:of|is|:))?)\s*(\d+(?:\.\d+)?)\s*k\b/i);
+  const kMatch = cleaned.match(
+    /(?:₹|rs\.?|inr|under|below|within|budget(?:\s*(?:of|is|:))?)\s*(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*k\b/i
+  );
   if (kMatch) return Math.round(Number(kMatch[1]) * 1000);
-  const match = cleaned.match(/(?:₹|rs\.?|inr|budget(?:\s*(?:of|is|:))?)\s*(\d{4,6})\b/i);
+  const match = cleaned.match(
+    /(?:₹|rs\.?|inr|under|below|within|budget(?:\s*(?:of|is|:))?)\s*(?:₹|rs\.?|inr)?\s*(\d{4,6})\b/i
+  );
   if (match) return Math.round(Number(match[1]));
   return 0;
 }
@@ -321,17 +325,22 @@ export async function POST(req: Request) {
 
     if (intent === "trip_draft" || intent === "budget_analysis") {
       const nlp = parsePromptWithNlp(message);
-      const hasParsedRoute = !nlp.needsClarification && nlp.parsedData?.origin && nlp.parsedData?.destination;
+      const isGoldenTriangle = /golden triangle/i.test(message);
+      const hasParsedRoute =
+        !nlp.needsClarification && nlp.parsedData?.origin && nlp.parsedData?.destination;
 
       const origin = hasParsedRoute
         ? nlp.parsedData.origin
+        : isGoldenTriangle
+        ? "New Delhi"
         : String(activeCtx?.origin || "").trim();
       const destination = hasParsedRoute
         ? nlp.parsedData.destination
+        : isGoldenTriangle
+        ? "Jaipur"
         : String(activeCtx?.destination || "").trim();
 
       if (origin && destination) {
-        const isGoldenTriangle = /golden triangle/i.test(message);
         const rawStops = isGoldenTriangle
           ? ["Agra & Taj Mahal", "Fatehpur Sikri"]
           : hasParsedRoute
@@ -340,14 +349,28 @@ export async function POST(req: Request) {
           ? activeCtx.stops
           : [];
 
+        const paxMatch = message.match(/(\d+)\s*(?:people|pax|travellers|travelers|persons|adults|members)\b/i);
+        const daysMatch = message.match(/(\d+)\s*(?:days?|d)\b/i);
+        const bagsMatch = message.match(/(\d+)\s*(?:bags?|luggage|suitcases?|trolleys?)\b/i);
+
         const days = hasParsedRoute
           ? Math.max(1, nlp.parsedData.days_count || 3)
+          : daysMatch
+          ? Math.max(1, Number(daysMatch[1]))
           : Math.max(1, Number(String(activeCtx?.duration || "").match(/(\d+)\s*day/i)?.[1] || 3));
-        const adults = hasParsedRoute ? Math.max(1, nlp.parsedData.adults_count || 4) : Math.max(1, Number(activeCtx?.travellers_count || 4));
+        const adults = hasParsedRoute
+          ? Math.max(1, nlp.parsedData.adults_count || 4)
+          : paxMatch
+          ? Math.max(1, Number(paxMatch[1]))
+          : Math.max(1, Number(activeCtx?.travellers_count || 4));
         const children = hasParsedRoute ? Math.max(0, nlp.parsedData.children_count || 0) : 0;
         const seniors = hasParsedRoute ? Math.max(0, nlp.parsedData.seniors_count || 0) : 0;
         const pax = adults + children + seniors;
-        const bags = hasParsedRoute ? Math.max(0, nlp.parsedData.luggage_bags ?? pax) : pax;
+        const bags = hasParsedRoute
+          ? Math.max(0, nlp.parsedData.luggage_bags ?? pax)
+          : bagsMatch
+          ? Math.max(0, Number(bagsMatch[1]))
+          : pax;
         const budget =
           extractBudgetInr(message) ||
           (hasParsedRoute ? Number(nlp.parsedData.target_budget || 0) : Number(activeCtx?.target_budget || 0));
