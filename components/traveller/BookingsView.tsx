@@ -72,7 +72,7 @@ export default function BookingsView({ onPlanNewTrip }: BookingsViewProps) {
   };
 
   return (
-    <div className="max-w-xl mx-auto pb-24 px-3 sm:px-4 space-y-4 pt-2">
+    <div className="max-w-5xl mx-auto pb-24 md:pb-12 px-4 sm:px-6 space-y-5 pt-4">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="p-3 bg-[#DDF7ED] border border-[#075E54]/30 rounded-xl text-xs font-semibold text-[#075E54] flex items-center gap-2 shadow-xs animate-in fade-in">

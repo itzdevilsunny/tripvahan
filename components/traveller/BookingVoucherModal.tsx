@@ -17,6 +17,7 @@ import {
   Copy,
   KeyRound,
   UserCheck,
+  Share2,
 } from "lucide-react";
 import { Booking, PaymentSummary, TripSheet } from "@/lib/types";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
@@ -32,6 +33,15 @@ export default function BookingVoucherModal({ booking, onClose }: Props) {
   const { showToast } = useToast();
   const [tripSheet, setTripSheet] = useState<TripSheet | null>(null);
   const [paymentSummary, setPaymentSummary] = useState<PaymentSummary | null>(null);
+  const [showGstBreakup, setShowGstBreakup] = useState(true);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
 
   useEffect(() => {
     let active = true;
@@ -80,16 +90,63 @@ export default function BookingVoucherModal({ booking, onClose }: Props) {
 
   const formattedDate = booking.pickup_date || (booking.start_date ? new Date(booking.start_date).toLocaleDateString("en-IN") : "Confirmed Schedule");
 
+  const handleShareWhatsApp = () => {
+    const lines = [
+      `*Tripvahan Booking Voucher*`,
+      `Voucher: ${booking.booking_code}`,
+      `Route: ${booking.circuit_title}`,
+      `Pickup Date: ${formattedDate} (${booking.duration})`,
+      `Vehicle: ${booking.vehicle_name} (${booking.vehicle_reg})`,
+      `Fleet Partner: ${booking.operator_name}`,
+      ...(tripSheet?.driver_name
+        ? [`Driver: ${tripSheet.driver_name}${tripSheet.driver_phone ? ` (${tripSheet.driver_phone})` : ""}`]
+        : []),
+      `Total Fare: ₹${booking.total_amount.toLocaleString("en-IN")}`,
+      ...(paymentSummary
+        ? [
+            `Advance Paid: ₹${paymentSummary.advance_paid_inr.toLocaleString("en-IN")}`,
+            `Balance Due: ₹${paymentSummary.balance_due_inr.toLocaleString("en-IN")}`,
+          ]
+        : []),
+      `Status: ${booking.journey_status}`,
+      ``,
+      `Note: Trip Start/End OTPs are hidden for security. View them inside your Tripvahan Bookings voucher.`,
+    ];
+    const url = `https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  const taxableValue = Math.round(booking.total_amount / 1.05);
+  const totalGst = booking.total_amount - taxableValue;
+  const cgst = Math.round(totalGst / 2);
+  const sgst = totalGst - cgst;
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-2xl w-full border border-[#E5EAF0] shadow-2xl overflow-hidden my-auto animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto print:static print:bg-white print:p-0"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Booking Voucher ${booking.booking_code}`}
+    >
+      <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-[#E5EAF0] shadow-2xl my-auto animate-in fade-in duration-200 print:max-h-none print:overflow-visible print:border-0 print:shadow-none print:rounded-none">
         {/* Top Control Bar (Hidden when printing) */}
-        <div className="p-4 bg-slate-900 text-white flex items-center justify-between print:hidden">
-          <div className="flex items-center gap-2">
-            <FileText className="w-5 h-5 text-emerald-400" />
-            <span className="font-bold text-sm tracking-wide">Tripvahan Commercial Booking Voucher</span>
+        <div className="sticky top-0 z-10 p-4 bg-slate-900 text-white flex items-center justify-between gap-2 print:hidden">
+          <div className="flex items-center gap-2 min-w-0">
+            <FileText className="w-5 h-5 text-emerald-400 shrink-0" />
+            <span className="font-bold text-sm tracking-wide truncate">Tripvahan Voucher &amp; GST Duty Slip</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleShareWhatsApp}
+              className="px-3 py-1.5 rounded-xl bg-[#25D366] hover:bg-[#1fb858] text-slate-950 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">WhatsApp</span>
+            </button>
             <button
               type="button"
               onClick={handlePrint}
@@ -101,6 +158,7 @@ export default function BookingVoucherModal({ booking, onClose }: Props) {
             <button
               type="button"
               onClick={onClose}
+              aria-label="Close voucher modal"
               className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -330,9 +388,39 @@ export default function BookingVoucherModal({ booking, onClose }: Props) {
                 </div>
               )}
               <div className="flex justify-between text-[#718096]">
-                <span>Interstate State Border Taxes & Highway Tolls</span>
+                <span>Interstate State Border Taxes &amp; Highway Tolls</span>
                 <span className="font-semibold text-slate-800">Included</span>
               </div>
+
+              {/* Optional GST Breakup (SAC 996412) */}
+              <div className="pt-2 border-t border-[#E5EAF0]">
+                <label className="flex items-center gap-2 text-[11px] font-semibold text-[#075E54] cursor-pointer select-none print:hidden">
+                  <input
+                    type="checkbox"
+                    checked={showGstBreakup}
+                    onChange={(e) => setShowGstBreakup(e.target.checked)}
+                    className="rounded border-slate-300 text-[#075E54] focus:ring-[#075E54]"
+                  />
+                  Include 5% GST Invoice Breakup (SAC 996412)
+                </label>
+                {showGstBreakup && (
+                  <div className="mt-2 p-3 rounded-xl bg-[#F7F8FA] border border-[#E5EAF0] space-y-1 text-[11px]">
+                    <div className="flex justify-between text-[#718096]">
+                      <span>SAC Code 996412 (Passenger Transport — Taxable Value)</span>
+                      <span className="font-semibold text-[#172B2A]">₹{taxableValue.toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="flex justify-between text-[#718096]">
+                      <span>CGST (2.5%)</span>
+                      <span className="font-semibold text-[#172B2A]">₹{cgst.toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="flex justify-between text-[#718096]">
+                      <span>SGST (2.5%)</span>
+                      <span className="font-semibold text-[#172B2A]">₹{sgst.toLocaleString("en-IN")}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="pt-2 border-t border-dashed border-[#E5EAF0] flex justify-between items-baseline">
                 <div>
                   <span className="text-sm font-bold text-[#172B2A] block">Total Guaranteed Contract Fare</span>
@@ -356,13 +444,21 @@ export default function BookingVoucherModal({ booking, onClose }: Props) {
         </div>
 
         {/* Footer actions */}
-        <div className="p-4 bg-[#F7F8FA] border-t border-[#E5EAF0] flex items-center justify-end gap-2 print:hidden">
+        <div className="p-4 bg-[#F7F8FA] border-t border-[#E5EAF0] flex flex-wrap items-center justify-end gap-2 print:hidden">
           <button
             type="button"
             onClick={onClose}
             className="px-4 py-2 rounded-xl border border-[#E5EAF0] hover:bg-white text-xs font-semibold text-[#718096] hover:text-[#172B2A] cursor-pointer"
           >
             Close
+          </button>
+          <button
+            type="button"
+            onClick={handleShareWhatsApp}
+            className="px-4 py-2 rounded-xl bg-[#25D366] hover:bg-[#1fb858] text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span>Share on WhatsApp</span>
           </button>
           <button
             type="button"

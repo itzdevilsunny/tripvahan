@@ -59,7 +59,7 @@ export default function CabOffersView({
   // When no active trip request exists, display an honest empty state with planning CTA
   if (!tripRequest) {
     return (
-      <div className="max-w-xl mx-auto pb-24 px-3 sm:px-4 space-y-4 pt-4">
+      <div className="max-w-5xl mx-auto pb-24 md:pb-12 px-4 sm:px-6 space-y-5 pt-4">
         <div className="space-y-1">
           <h1 className="text-xl sm:text-2xl font-bold text-[#172B2A] tracking-tight">
             Cab Offers
@@ -117,7 +117,7 @@ export default function CabOffersView({
   };
 
   return (
-    <div className="max-w-xl mx-auto pb-24 px-3 sm:px-4 space-y-4 pt-2">
+    <div className="max-w-5xl mx-auto pb-24 md:pb-12 px-4 sm:px-6 space-y-5 pt-4">
       {/* Page Title & Subtitle */}
       <div className="space-y-1">
         <h1 className="text-xl sm:text-2xl font-bold text-[#172B2A] tracking-tight">

@@ -23,7 +23,7 @@ export default function BottomNav({
 }: BottomNavProps) {
   if (role === "operator") {
     return (
-      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E5EAF0] shadow-md py-1 safe-area-pb">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E5EAF0] shadow-md py-1 safe-area-pb">
         <div className="max-w-xl mx-auto px-3 sm:px-4 flex items-center justify-around">
           {/* Open Trip Requests */}
           <button
@@ -91,7 +91,7 @@ export default function BottomNav({
   }
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E5EAF0] shadow-md py-1 safe-area-pb">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E5EAF0] shadow-md py-1 safe-area-pb">
       <div className="max-w-xl mx-auto px-3 sm:px-4 flex items-center justify-around">
         {/* Explore */}
         <button

@@ -495,7 +495,7 @@ export default function PlanTripView({
   };
 
   return (
-    <div className="max-w-xl mx-auto pb-24 px-3 sm:px-4 space-y-4 pt-2">
+    <div className="max-w-5xl mx-auto pb-24 md:pb-12 px-4 sm:px-6 space-y-5 pt-4">
       {/* 1. Scenic Mountain Hero Banner matching Column 4 of reference mockup */}
       <div className="relative rounded-2xl overflow-hidden h-48 sm:h-56 w-full p-5 flex flex-col justify-between shadow-xs">
         <Image
@@ -554,31 +554,6 @@ export default function PlanTripView({
           )}
         </div>
       )}
-
-      {/* AI Trip Planner Action Banner */}
-      <div className="bg-gradient-to-r from-emerald-900 via-[#075E54] to-teal-800 rounded-2xl p-4 sm:p-5 text-white shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border border-emerald-700/40">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-200" />
-            </span>
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-200">
-              AI Trip Planner
-            </span>
-          </div>
-          <p className="text-xs text-white/90">
-            Have a custom trip in mind? Describe it naturally (e.g. <em>&quot;5 days Delhi to Manali for 8 people with luggage&quot;</em>) and let AI build your plan.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowAiModal(true)}
-          className="shrink-0 bg-white hover:bg-emerald-50 text-[#075E54] px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shadow-xs cursor-pointer"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-[#075E54]" />
-          <span>AI Plan My Trip</span>
-        </button>
-      </div>
 
       {/* AI Transfer Notice */}
       {aiNotice && (

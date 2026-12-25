@@ -17,6 +17,8 @@ import { dataService } from "@/lib/dataService";
 import { useAuth } from "@/lib/authContext";
 import { SavedTripDraft, deleteTripDraft } from "@/lib/tripDrafts";
 import AuthModal from "@/components/common/AuthModal";
+import DraggableAiButton from "@/components/common/DraggableAiButton";
+import AiTripPlannerModal, { TransferredAiPlan } from "@/components/traveller/AiTripPlannerModal";
 import { CheckCircle2 } from "lucide-react";
 
 export default function Home() {
@@ -35,6 +37,7 @@ export default function Home() {
   // Modals
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [showQuoteSubmitterModal, setShowQuoteSubmitterModal] = useState(false);
+  const [showAiAssistantModal, setShowAiAssistantModal] = useState(false);
 
   // Dynamic counts from database
   const [offersCount, setOffersCount] = useState(0);
@@ -137,6 +140,40 @@ export default function Home() {
     setCurrentTab("plan");
   };
 
+  // Handle plan transferred from the global draggable AI Assistant button
+  const handleAiPlanTransfer = (plan: TransferredAiPlan) => {
+    setRole("traveller");
+    switchActiveRole("traveller");
+    setShowAiAssistantModal(false);
+    const today = new Date();
+    const start = new Date(today.getTime() + 2 * 86400000);
+    const end = new Date(start.getTime() + Math.max(0, (plan.days_count || 1) - 1) * 86400000);
+    const iso = (d: Date) => d.toISOString().split("T")[0];
+    setLoadedDraft({
+      id: `ai-transfer-${Date.now()}`,
+      title: `${plan.origin} → ${plan.destination}`,
+      origin: plan.origin,
+      destination: plan.destination,
+      stops: plan.stops || [],
+      circuit_type: plan.circuit_type || "Multi-day circuit",
+      distance_km: plan.distance_km || 0,
+      start_date: iso(start),
+      end_date: iso(end),
+      duration: plan.duration || `${plan.days_count || 1}D`,
+      pickup_time: "08:00",
+      pickup_address: plan.origin,
+      adults_count: plan.adults_count || plan.travellers_count || 4,
+      children_count: plan.children_count || 0,
+      seniors_count: plan.seniors_count || 0,
+      luggage_bags: plan.luggage_bags || 4,
+      target_budget: plan.target_budget || 0,
+      amenities: plan.amenities || [],
+      updated_at: new Date().toISOString(),
+    });
+    setCurrentTab("plan");
+    showToast(`Draft applied: ${plan.origin} → ${plan.destination}. Review and submit to get quotes.`);
+  };
+
   // Load saved draft from Settings into Plan Trip
   const handleLoadDraft = (draft: SavedTripDraft) => {
     setRole("traveller");
@@ -197,6 +234,10 @@ export default function Home() {
       <Header
         currentRole={role}
         onRoleChange={handleRoleChange}
+        currentTab={currentTab}
+        onTabChange={(tab) => setCurrentTab(tab)}
+        offersCount={user ? offersCount : 0}
+        requestsCount={requestsCount}
         onLoadDraft={handleLoadDraft}
         onSubmitDraft={handleSubmitDraft}
         unreadCount={0}
@@ -333,6 +374,38 @@ export default function Home() {
           requestsCount={requestsCount}
         />
       )}
+
+      {/* Global Draggable Round Trip Assistant Button */}
+      {role !== "admin" && (
+        <DraggableAiButton
+          onClick={() => setShowAiAssistantModal(true)}
+          label="Plan My Trip"
+        />
+      )}
+
+      {/* Global Tripvahan Assistant Modal */}
+      <AiTripPlannerModal
+        isOpen={showAiAssistantModal}
+        onClose={() => setShowAiAssistantModal(false)}
+        onTransferToForm={handleAiPlanTransfer}
+        onNavigateTab={(tab) => {
+          setShowAiAssistantModal(false);
+          setCurrentTab(tab);
+        }}
+        activeTripContext={
+          activeTrip
+            ? {
+                origin: activeTrip.origin,
+                destination: activeTrip.destination,
+                stops: activeTrip.stops || [],
+                distance_km: activeTrip.distance_km || 0,
+                duration: activeTrip.duration,
+                travellers_count: activeTrip.travellers_count,
+                target_budget: activeTrip.target_budget,
+              }
+            : undefined
+        }
+      />
 
       {/* Auth Modal triggered when submitting a draft while logged out */}
       <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />

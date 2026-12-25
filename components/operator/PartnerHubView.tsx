@@ -130,7 +130,7 @@ export default function PartnerHubView() {
   const complianceDisplay = profile?.verified ? "Verified" : vehicles.length > 0 ? "Pending Review" : "Not Submitted";
 
   return (
-    <div className="max-w-xl mx-auto pb-24 px-3 sm:px-4 space-y-4 pt-2">
+    <div className="max-w-6xl mx-auto pb-24 md:pb-12 px-4 sm:px-6 space-y-5 pt-4">
       {/* 1. Welcome Header Banner matching Column 5 of reference mockup */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#064E45] to-[#075E54] text-white p-5 shadow-xs flex items-center justify-between min-h-[140px]">
         {/* Left Side: Welcome greeting & operator name */}

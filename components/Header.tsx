@@ -8,10 +8,15 @@ import { useRealtimeNotifications } from "@/lib/useRealtimeNotifications";
 import AuthModal from "./common/AuthModal";
 import SettingsModal from "./common/SettingsModal";
 import { SavedTripDraft } from "@/lib/tripDrafts";
+import type { TabType } from "./BottomNav";
 
 interface HeaderProps {
   currentRole: UserRole;
   onRoleChange: (role: UserRole) => void;
+  currentTab?: TabType;
+  onTabChange?: (tab: TabType) => void;
+  offersCount?: number;
+  requestsCount?: number;
   onOpenDbModal?: () => void;
   onLoadDraft?: (draft: SavedTripDraft) => void;
   onSubmitDraft?: (draft: SavedTripDraft) => void;
@@ -31,6 +36,10 @@ function formatRelativeTime(iso: string): string {
 export default function Header({
   currentRole,
   onRoleChange,
+  currentTab,
+  onTabChange,
+  offersCount = 0,
+  requestsCount = 0,
   onLoadDraft,
   onSubmitDraft,
   unreadCount: externalUnreadCount = 0,
@@ -73,7 +82,7 @@ export default function Header({
   return (
     <>
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E5EAF0] shadow-xs transition-all">
-        <div className="max-w-xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
           {/* Brand / Logo */}
           <div className="flex items-center gap-2 shrink-0 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-[#075E54] flex items-center justify-center text-white shadow-xs shrink-0">
@@ -101,6 +110,51 @@ export default function Header({
               </p>
             </div>
           </div>
+
+          {/* Desktop Web Navigation (md+) */}
+          {onTabChange && currentRole !== "admin" && (
+            <nav className="hidden md:flex items-center gap-1 bg-[#F7F8FA] p-1 rounded-full border border-[#E5EAF0]">
+              {(currentRole === "operator"
+                ? ([
+                    { id: "requests", label: "Trip Requests", badge: requestsCount },
+                    { id: "partner_hub", label: "Partner Hub", badge: 0 },
+                    { id: "bookings", label: "Bookings", badge: 0 },
+                    { id: "explore", label: "Routes", badge: 0 },
+                  ] as const)
+                : ([
+                    { id: "explore", label: "Explore", badge: 0 },
+                    { id: "plan", label: "Plan Trip", badge: 0 },
+                    { id: "offers", label: "Cab Offers", badge: offersCount },
+                    { id: "bookings", label: "Bookings", badge: 0 },
+                  ] as const)
+              ).map((item) => {
+                const active = currentTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onTabChange(item.id)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+                      active
+                        ? "bg-[#075E54] text-white shadow-xs"
+                        : "text-[#475569] hover:text-[#172B2A] hover:bg-white"
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    {item.badge > 0 && (
+                      <span
+                        className={`min-w-[18px] h-4 px-1 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                          active ? "bg-white text-[#075E54]" : "bg-[#DDF7ED] text-[#075E54]"
+                        }`}
+                      >
+                        {item.badge > 99 ? "99+" : item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
 
           {/* Right side controls: Admin Notification Bell, Settings, Auth / Profile */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">

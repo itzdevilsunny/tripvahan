@@ -19,6 +19,18 @@ import { Quotation, TripRequest, Vehicle } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
 import { useAuth } from "@/lib/authContext";
 import { useToast } from "@/components/common/ToastProvider";
+import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import {
+  SavedPartnerRateCard,
+  VehicleRateCard,
+  estimatePartnerCost,
+} from "@/lib/routeUtils";
+import {
+  QuoteTemplate,
+  deleteQuoteTemplate,
+  loadQuoteTemplates,
+  saveQuoteTemplate,
+} from "@/lib/quoteTemplates";
 import AuthModal from "@/components/common/AuthModal";
 
 interface QuoteSubmitterModalProps {
@@ -54,6 +66,43 @@ export default function QuoteSubmitterModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedDraft, setSavedDraft] = useState<boolean>(false);
 
+  // Partner Rate Cards & Quote Templates state
+  const [rateCards, setRateCards] = useState<SavedPartnerRateCard[]>([]);
+  const [rateCardSourceLabel, setRateCardSourceLabel] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<QuoteTemplate[]>([]);
+  const [newTemplateName, setNewTemplateName] = useState<string>("");
+  const [showSaveTemplateInput, setShowSaveTemplateInput] = useState<boolean>(false);
+  const [customInclusions, setCustomInclusions] = useState<string[] | null>(null);
+  const [customExclusions, setCustomExclusions] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    setTemplates(loadQuoteTemplates());
+  }, []);
+
+  useEffect(() => {
+    async function loadRateCards() {
+      if (!user?.id || !isSupabaseConfigured) {
+        setRateCards([]);
+        return;
+      }
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session?.access_token) return;
+        const res = await fetch("/api/partner/rate-cards", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (Array.isArray(json?.data)) setRateCards(json.data);
+      } catch {
+        // Leave empty — falls back clearly to Default Reference rates
+      }
+    }
+    loadRateCards();
+  }, [user?.id]);
+
   useEffect(() => {
     async function loadVehicles() {
       if (!user?.id) {
@@ -77,6 +126,99 @@ export default function QuoteSubmitterModal({
 
   const selectedVehicle =
     vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0];
+
+  const resolveVehicleTier = (veh?: Vehicle): VehicleRateCard["id"] => {
+    const cat = String(veh?.category || "").toLowerCase();
+    const name = String(veh?.name || "").toLowerCase();
+    if (cat.includes("coach") || cat.includes("bus") || name.includes("coach")) return "coach";
+    if (cat.includes("tempo") || cat.includes("urbania") || name.includes("tempo") || name.includes("urbania")) {
+      return "tempo";
+    }
+    if (cat.includes("sedan") || name.includes("dzire") || name.includes("etios")) return "sedan";
+    return "suv";
+  };
+
+  const handleAutoFillFromRateCard = () => {
+    const tier = resolveVehicleTier(selectedVehicle);
+    const saved =
+      rateCards.find((c) => c.vehicle_id && c.vehicle_id === selectedVehicle?.id) ||
+      rateCards.find((c) => c.vehicle_category === tier && !c.vehicle_id);
+    const totalKm = Math.max(50, Number(tripRequest.distance_km) || 300);
+    const isOneWay = /one[-\s]?way/i.test(String(tripRequest.circuit_type || ""));
+    const oneWayKm = isOneWay ? totalKm : Math.max(50, Math.round(totalKm / 2));
+
+    const est = estimatePartnerCost({
+      oneWayDistanceKm: oneWayKm,
+      duration: tripRequest.duration || "1 Day",
+      circuitType: tripRequest.circuit_type || "Multi-day circuit",
+      tier,
+      customRateCard: saved
+        ? {
+            ratePerKm: Number(saved.rate_per_km),
+            minKmPerDay: Number(saved.min_km_per_day),
+            driverAllowancePerDay: Number(saved.driver_allowance_per_day),
+            tollFactorPerKm:
+              typeof saved.toll_factor_per_km === "number"
+                ? saved.toll_factor_per_km
+                : undefined,
+            nightChargePerNight:
+              typeof saved.night_charge_per_night === "number"
+                ? saved.night_charge_per_night
+                : 0,
+          }
+        : undefined,
+    });
+
+    setBaseFuelRate(est.fuelAndVehicle);
+    setNightAllowance(est.driverAllowance);
+    setTollsAmount(est.estimatedTolls);
+    const label = saved ? "Saved Rate Card" : "Default Reference";
+    setRateCardSourceLabel(`${label} (${est.rateCard.shortLabel} · ₹${est.rateCard.ratePerKm}/km)`);
+    showToast(`Auto-filled from ${label} (${est.rateCard.shortLabel})`, "success");
+  };
+
+  const handleApplyTemplate = (tpl: QuoteTemplate) => {
+    setValidityHours(tpl.validity_hours);
+    setIncludeTolls(tpl.include_tolls);
+    setOperatorNote(tpl.operator_note);
+    setCustomInclusions(tpl.inclusions);
+    setCustomExclusions(tpl.exclusions);
+    showToast(`Applied template: ${tpl.name}`, "info");
+  };
+
+  const handleSaveCurrentTemplate = () => {
+    const cleanName = newTemplateName.trim();
+    if (!cleanName) {
+      showToast("Enter a short name for your template", "error");
+      return;
+    }
+    const updated = saveQuoteTemplate({
+      name: cleanName,
+      validity_hours: validityHours,
+      include_tolls: includeTolls,
+      operator_note: operatorNote,
+      inclusions:
+        customInclusions || [
+          `Fuel for complete ${tripRequest.distance_km} km route itinerary`,
+          "Chauffeur uniform, night stay bata & meals",
+          "Dual AC operation across highways & cities",
+        ],
+      exclusions:
+        customExclusions || [
+          "Monument entry tickets / Guide fee",
+          "Hotel overnight parking charges (if levied)",
+        ],
+    });
+    setTemplates(updated);
+    setNewTemplateName("");
+    setShowSaveTemplateInput(false);
+    showToast(`Saved quote template "${cleanName}"`, "success");
+  };
+
+  const handleDeleteTemplate = (id: string) => {
+    setTemplates(deleteQuoteTemplate(id));
+    showToast("Template removed", "info");
+  };
 
   const totalQuote =
     baseFuelRate + nightAllowance + (includeTolls ? tollsAmount : 0);
@@ -133,16 +275,18 @@ export default function QuoteSubmitterModal({
         tolls_state_permit_taxes: includeTolls ? tollsAmount : 0,
         total_quote: totalQuote,
         per_person_fare: perPersonFare,
-        inclusions: [
-          `Fuel for complete ${tripRequest.distance_km} km route itinerary`,
-          "Chauffeur uniform, night stay bata & meals",
-          "All interstate entry permits (UP & Rajasthan)",
-          "Dual AC operation across highways & cities",
-        ],
-        exclusions: [
-          "Monument entry tickets / Guide fee",
-          "Hotel overnight parking charges (if levied)",
-        ],
+        inclusions:
+          customInclusions || [
+            `Fuel for complete ${tripRequest.distance_km} km route itinerary`,
+            "Chauffeur uniform, night stay bata & meals",
+            "All interstate entry permits (UP & Rajasthan)",
+            "Dual AC operation across highways & cities",
+          ],
+        exclusions:
+          customExclusions || [
+            "Monument entry tickets / Guide fee",
+            "Hotel overnight parking charges (if levied)",
+          ],
         validity_hours: validityHours,
         operator_note: operatorNote,
       });
@@ -303,17 +447,26 @@ export default function QuoteSubmitterModal({
 
           {/* Section 2: Cost Breakdown Calculator */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold text-[#172B2A] text-xs sm:text-sm">
                 <span className="w-5 h-5 rounded-full bg-[#075E54] text-white flex items-center justify-center text-[11px]">
                   2
                 </span>
                 <span>Cost Breakdown Calculator</span>
               </div>
-              <span className="text-[11px] font-medium text-[#718096]">
-                Auto-Calculated
-              </span>
+              <button
+                type="button"
+                onClick={handleAutoFillFromRateCard}
+                className="text-[11px] font-semibold text-[#075E54] bg-[#DDF7ED] hover:bg-[#075E54] hover:text-white px-2.5 py-1 rounded-full transition-colors cursor-pointer"
+              >
+                Auto-Fill from Rate Card
+              </button>
             </div>
+            {rateCardSourceLabel && (
+              <p className="text-[11px] text-[#075E54] font-medium">
+                Filled using: {rateCardSourceLabel}
+              </p>
+            )}
 
             <div className="space-y-2.5">
               {/* Base Vehicle & Fuel Rate */}
@@ -408,12 +561,70 @@ export default function QuoteSubmitterModal({
 
           {/* Section 3: Terms & Operator Note */}
           <div className="space-y-3">
-            <div className="flex items-center gap-2 font-semibold text-[#172B2A] text-xs sm:text-sm">
-              <span className="w-5 h-5 rounded-full bg-[#075E54] text-white flex items-center justify-center text-[11px]">
-                3
-              </span>
-              <span>Terms & Fleet Note</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-semibold text-[#172B2A] text-xs sm:text-sm">
+                <span className="w-5 h-5 rounded-full bg-[#075E54] text-white flex items-center justify-center text-[11px]">
+                  3
+                </span>
+                <span>Terms & Fleet Note</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSaveTemplateInput((v) => !v)}
+                className="text-[11px] font-semibold text-[#075E54] hover:underline cursor-pointer"
+              >
+                {showSaveTemplateInput ? "Cancel" : "+ Save as Template"}
+              </button>
             </div>
+
+            {/* Quote Template chips */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] text-[#718096] font-medium">Templates:</span>
+              {templates.map((tpl) => (
+                <div
+                  key={tpl.id}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#F7F8FA] border border-[#E5EAF0] pl-2.5 pr-1.5 py-0.5 text-[10px] font-medium text-[#172B2A]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleApplyTemplate(tpl)}
+                    className="hover:text-[#075E54] cursor-pointer"
+                  >
+                    {tpl.name}
+                  </button>
+                  {!tpl.built_in && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteTemplate(tpl.id)}
+                      aria-label={`Delete template ${tpl.name}`}
+                      className="text-slate-400 hover:text-red-600 cursor-pointer px-0.5"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {showSaveTemplateInput && (
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={newTemplateName}
+                  onChange={(e) => setNewTemplateName(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSaveCurrentTemplate()}
+                  placeholder="Template name (e.g. Golden Triangle SUV)"
+                  className="flex-1 text-xs px-3 py-1.5 rounded-lg border border-[#E5EAF0] bg-white text-[#172B2A] focus:outline-none focus:border-[#075E54]"
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveCurrentTemplate}
+                  className="px-3 py-1.5 rounded-lg bg-[#075E54] hover:bg-[#064e46] text-white text-xs font-semibold cursor-pointer"
+                >
+                  Save
+                </button>
+              </div>
+            )}
 
             {/* Lock Validity */}
             <div className="space-y-1">

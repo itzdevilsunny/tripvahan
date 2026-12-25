@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  Calculator,
   CheckCircle2,
   ClipboardList,
   Gauge,
@@ -14,6 +15,7 @@ import {
 import { Booking, TripSheet } from "@/lib/types";
 import { supabase } from "@/lib/supabase";
 import { useToast } from "@/components/common/ToastProvider";
+import { PARTNER_RATE_CARDS, inferVehicleTier } from "@/lib/routeUtils";
 
 interface Props {
   booking: Booking;
@@ -39,6 +41,19 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
   const [endOtp, setEndOtp] = useState("");
   const [odoEnd, setOdoEnd] = useState("");
   const [tripNotes, setTripNotes] = useState("");
+
+  // Final settlement calculator inputs (editable reference values)
+  const defaultExtraRate = PARTNER_RATE_CARDS[inferVehicleTier(4, 4)].ratePerKm;
+  const [bookedKmInput, setBookedKmInput] = useState<string>("500");
+  const [extraKmRateInput, setExtraKmRateInput] = useState<string>(String(defaultExtraRate));
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
 
   const getHeaders = useCallback(async () => {
     const {
@@ -175,10 +190,40 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
 
   const status = sheet?.trip_status || "unassigned";
 
+  // Live odometer & final settlement computation
+  const startKmNum =
+    odoStart !== "" && Number.isFinite(Number(odoStart))
+      ? Number(odoStart)
+      : sheet?.odometer_start_km ?? null;
+  const endKmNum =
+    odoEnd !== "" && Number.isFinite(Number(odoEnd))
+      ? Number(odoEnd)
+      : sheet?.odometer_end_km ?? null;
+  const actualKmLogged =
+    startKmNum !== null && endKmNum !== null && endKmNum >= startKmNum
+      ? Math.round((endKmNum - startKmNum) * 10) / 10
+      : sheet?.total_distance_km ?? null;
+  const bookedKmNum = Math.max(0, Number(bookedKmInput) || 0);
+  const extraKmRateNum = Math.max(0, Number(extraKmRateInput) || 0);
+  const extraKm =
+    actualKmLogged !== null ? Math.max(0, Math.round((actualKmLogged - bookedKmNum) * 10) / 10) : 0;
+  const extraKmCharge = Math.round(extraKm * extraKmRateNum);
+  const advancePaid = Number(booking.advance_paid_inr || 0);
+  const baseBookingAmount = Number(booking.total_amount || 0);
+  const finalBalanceDue = Math.max(0, baseBookingAmount + extraKmCharge - advancePaid);
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-lg w-full border border-[#E5EAF0] shadow-2xl overflow-hidden my-auto">
-        <div className="p-4 bg-[#172B2A] text-white flex items-center justify-between">
+    <div
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto border border-[#E5EAF0] shadow-2xl"
+      >
+        <div className="p-4 bg-[#172B2A] text-white flex items-center justify-between sticky top-0 z-10">
           <div className="flex items-center gap-2">
             <ClipboardList className="w-5 h-5 text-emerald-400" />
             <div>
@@ -362,6 +407,72 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                     <p>Total Distance Logged: <strong>{sheet.total_distance_km} km</strong></p>
                   )}
                   {sheet.trip_notes && <p className="text-[#4A5568]">Notes: {sheet.trip_notes}</p>}
+                </div>
+              )}
+
+              {/* 5. Odometer & Final Settlement Calculator (shown during in_progress & completed) */}
+              {(status === "in_progress" || status === "completed") && (
+                <div className="p-3.5 rounded-2xl bg-[#F7F8FA] border border-[#E5EAF0] space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[#172B2A] flex items-center gap-1.5">
+                      <Calculator className="w-4 h-4 text-[#075E54]" />
+                      Final Settlement Calculator
+                    </span>
+                    <span className="text-[10px] text-[#718096]">Indicative breakdown</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[10px] text-[#718096] block mb-0.5">
+                        Booked Slab (km)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={bookedKmInput}
+                        onChange={(e) => setBookedKmInput(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-[#E5EAF0] bg-white text-xs text-[#172B2A]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-[#718096] block mb-0.5">
+                        Extra km Rate (₹/km)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.5"
+                        value={extraKmRateInput}
+                        onChange={(e) => setExtraKmRateInput(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-[#E5EAF0] bg-white text-xs text-[#172B2A]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1 pt-1 border-t border-[#E5EAF0] text-[11px]">
+                    <div className="flex justify-between text-[#475569]">
+                      <span>Actual Distance Logged</span>
+                      <strong className="text-[#172B2A]">
+                        {actualKmLogged !== null ? `${actualKmLogged} km` : "Enter opening & closing km"}
+                      </strong>
+                    </div>
+                    <div className="flex justify-between text-[#475569]">
+                      <span>Extra km ({extraKm} km × ₹{extraKmRateNum})</span>
+                      <strong className="text-[#172B2A]">₹{extraKmCharge.toLocaleString("en-IN")}</strong>
+                    </div>
+                    <div className="flex justify-between text-[#475569]">
+                      <span>Booked Fare</span>
+                      <strong className="text-[#172B2A]">₹{baseBookingAmount.toLocaleString("en-IN")}</strong>
+                    </div>
+                    <div className="flex justify-between text-[#475569]">
+                      <span>Advance Paid</span>
+                      <strong className="text-[#075E54]">-₹{advancePaid.toLocaleString("en-IN")}</strong>
+                    </div>
+                    <div className="flex justify-between pt-1.5 border-t border-[#E5EAF0] text-xs font-bold text-[#075E54]">
+                      <span>Final Balance Due</span>
+                      <span>₹{finalBalanceDue.toLocaleString("en-IN")}</span>
+                    </div>
+                  </div>
                 </div>
               )}
             </>
