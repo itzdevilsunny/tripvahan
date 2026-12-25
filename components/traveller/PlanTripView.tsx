@@ -157,8 +157,18 @@ export default function PlanTripView({
     setDuffles(0);
     if (loadedDraft.target_budget > 0) setTargetBudget(loadedDraft.target_budget);
     if (Array.isArray(loadedDraft.amenities)) setAmenities(loadedDraft.amenities);
-    setRouteNote(`Loaded saved draft: ${loadedDraft.title}`);
-    showToast(`Loaded draft: ${loadedDraft.title}`, "info");
+    const isRebook = loadedDraft.id.startsWith("rebook-");
+    setRouteNote(
+      isRebook
+        ? `Rebooked from previous trip: ${loadedDraft.origin} → ${loadedDraft.destination} (fresh dates, no prior booking or payment data carried over).`
+        : `Loaded saved draft: ${loadedDraft.title}`
+    );
+    showToast(
+      isRebook
+        ? `Rebooked route loaded: ${loadedDraft.origin} → ${loadedDraft.destination}`
+        : `Loaded draft: ${loadedDraft.title}`,
+      "info"
+    );
     onClearLoadedDraft?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadedDraft]);

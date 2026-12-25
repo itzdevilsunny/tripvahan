@@ -17,6 +17,7 @@ import {
   XCircle,
   FileText,
   Calendar,
+  RotateCcw,
 } from "lucide-react";
 import { Booking } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
@@ -30,9 +31,10 @@ import BookingReviewModal from "./BookingReviewModal";
 
 interface BookingsViewProps {
   onPlanNewTrip: () => void;
+  onRebookBooking?: (booking: Booking) => void;
 }
 
-export default function BookingsView({ onPlanNewTrip }: BookingsViewProps) {
+export default function BookingsView({ onPlanNewTrip, onRebookBooking }: BookingsViewProps) {
   const { user } = useAuth();
   const { showToast } = useToast();
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -308,6 +310,18 @@ export default function BookingsView({ onPlanNewTrip }: BookingsViewProps) {
                       <FileText className="w-3.5 h-3.5" />
                       <span>Transit Voucher</span>
                     </button>
+
+                    {(b.journey_status === "Completed" || isCancelled) && onRebookBooking && (
+                      <button
+                        type="button"
+                        onClick={() => onRebookBooking(b)}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#DDF7ED] hover:bg-[#075E54] text-[#075E54] hover:text-white border border-[#075E54]/25 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                        title="Clone this route into Plan Trip with fresh dates"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Rebook This Route</span>
+                      </button>
+                    )}
 
                     {!isCancelled && (
                       <button

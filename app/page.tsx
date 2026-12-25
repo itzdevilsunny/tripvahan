@@ -174,6 +174,67 @@ export default function Home() {
     showToast(`Draft applied: ${plan.origin} → ${plan.destination}. Review and submit to get quotes.`);
   };
 
+  // One-click Rebook from a completed or cancelled booking (fresh dates, zero stale booking/payment/driver IDs)
+  const handleRebookBooking = async (booking: Booking) => {
+    const trips = await dataService.getTripRequests().catch(() => []);
+    const matchedTrip = trips.find((t) => t.id === booking.trip_request_id);
+
+    const parts = String(booking.circuit_title || "")
+      .split(/\s*(?:→|->)\s*/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+
+    const origin = matchedTrip?.origin || parts[0] || "";
+    const destination = matchedTrip?.destination || parts[parts.length - 1] || "";
+    const stops =
+      matchedTrip?.stops && matchedTrip.stops.length > 0
+        ? [...matchedTrip.stops]
+        : parts.length > 2
+        ? parts.slice(1, -1)
+        : [];
+
+    const dayMatch = String(matchedTrip?.duration || booking.duration || "").match(/(\d+)\s*[dD]/);
+    const days = dayMatch ? Math.max(1, parseInt(dayMatch[1], 10)) : 3;
+    const today = new Date();
+    const start = new Date(today.getTime() + 2 * 86400000);
+    const end = new Date(start.getTime() + Math.max(0, days - 1) * 86400000);
+    const iso = (d: Date) => d.toISOString().split("T")[0];
+
+    const inferredPax =
+      matchedTrip?.travellers_count ||
+      (booking.per_person_amount > 0
+        ? Math.max(1, Math.round(booking.total_amount / booking.per_person_amount))
+        : 4);
+
+    const rebookDraft: SavedTripDraft = {
+      id: `rebook-${Date.now()}`,
+      title: `Rebook: ${origin} → ${destination}`,
+      origin,
+      destination,
+      stops,
+      circuit_type: matchedTrip?.circuit_type || "Multi-day circuit",
+      duration: matchedTrip?.duration || booking.duration || `${days} Days`,
+      distance_km: matchedTrip?.distance_km || 0,
+      start_date: iso(start),
+      end_date: iso(end),
+      pickup_time: matchedTrip?.pickup_time || "08:00",
+      pickup_address: matchedTrip?.pickup_address || origin,
+      adults_count: matchedTrip?.adults_count || inferredPax,
+      children_count: matchedTrip?.children_count || 0,
+      seniors_count: matchedTrip?.seniors_count || 0,
+      luggage_bags: matchedTrip?.luggage_bags ?? 2,
+      target_budget: matchedTrip?.target_budget || booking.total_amount || 0,
+      amenities: matchedTrip?.amenities ? [...matchedTrip.amenities] : [],
+      updated_at: new Date().toISOString(),
+    };
+
+    setRole("traveller");
+    switchActiveRole("traveller");
+    setLoadedDraft(rebookDraft);
+    setCurrentTab("plan");
+    showToast(`Rebooked from previous trip (${origin} → ${destination}). Review dates & publish.`);
+  };
+
   // Load saved draft from Settings into Plan Trip
   const handleLoadDraft = (draft: SavedTripDraft) => {
     setRole("traveller");
@@ -289,7 +350,10 @@ export default function Home() {
             )}
 
             {currentTab === "bookings" && (
-              <BookingsView onPlanNewTrip={() => setCurrentTab("plan")} />
+              <BookingsView
+                onPlanNewTrip={() => setCurrentTab("plan")}
+                onRebookBooking={handleRebookBooking}
+              />
             )}
 
             {/* Fallback if user clicked operator tab while in traveler mode */}
@@ -333,7 +397,10 @@ export default function Home() {
             )}
 
             {currentTab === "bookings" && (
-              <BookingsView onPlanNewTrip={() => setCurrentTab("plan")} />
+              <BookingsView
+                onPlanNewTrip={() => setCurrentTab("plan")}
+                onRebookBooking={handleRebookBooking}
+              />
             )}
           </>
         )}
