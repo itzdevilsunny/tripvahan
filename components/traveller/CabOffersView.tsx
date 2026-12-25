@@ -19,6 +19,7 @@ import {
   FileCheck,
   Route,
   Scale,
+  Clock,
 } from "lucide-react";
 import { Quotation, TripRequest } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
@@ -53,6 +54,28 @@ export default function CabOffersView({
   const [likedQuotes, setLikedQuotes] = useState<Record<string, boolean>>({});
   const [selectedCompareIds, setSelectedCompareIds] = useState<string[]>([]);
   const [showCompareModal, setShowCompareModal] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const getExpiryBadge = (quote: Quotation) => {
+    if (!quote.created_at || !quote.validity_hours || quote.validity_hours <= 0) return null;
+    const expiresAt = new Date(quote.created_at).getTime() + quote.validity_hours * 3600000;
+    if (Number.isNaN(expiresAt)) return null;
+    const diffMs = expiresAt - nowMs;
+    if (diffMs <= 0) {
+      return { label: "Expired", urgent: true };
+    }
+    const hrs = Math.floor(diffMs / 3600000);
+    const mins = Math.floor((diffMs % 3600000) / 60000);
+    if (hrs < 4) {
+      return { label: `Expires in ${hrs}h ${mins}m`, urgent: true };
+    }
+    return { label: `Valid ${hrs}h ${mins}m`, urgent: false };
+  };
 
   useEffect(() => {
     let active = true;
@@ -399,6 +422,22 @@ export default function CabOffersView({
                     <p className="text-[11px] font-mono text-[#718096] mt-0.5">
                       Yellow Plate: {quote.vehicle_reg}
                     </p>
+                    {(() => {
+                      const expiry = getExpiryBadge(quote);
+                      if (!expiry) return null;
+                      return (
+                        <span
+                          className={`mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            expiry.urgent
+                              ? "bg-amber-50 text-amber-800 border border-amber-200"
+                              : "bg-[#F7F8FA] text-[#475569] border border-[#E5EAF0]"
+                          }`}
+                        >
+                          <Clock className="w-2.5 h-2.5" />
+                          {expiry.label}
+                        </span>
+                      );
+                    })()}
                   </div>
 
                   {/* Feature Tags Row */}

@@ -22,6 +22,7 @@ import {
 import { Booking, PaymentSummary, TripSheet } from "@/lib/types";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { useToast } from "@/components/common/ToastProvider";
+import { GstBillingProfile, loadGstBillingProfile } from "@/lib/gstBillingProfile";
 
 interface Props {
   booking: Booking;
@@ -34,6 +35,11 @@ export default function BookingVoucherModal({ booking, onClose }: Props) {
   const [tripSheet, setTripSheet] = useState<TripSheet | null>(null);
   const [paymentSummary, setPaymentSummary] = useState<PaymentSummary | null>(null);
   const [showGstBreakup, setShowGstBreakup] = useState(true);
+  const [gstProfile, setGstProfile] = useState<GstBillingProfile | null>(null);
+
+  useEffect(() => {
+    setGstProfile(loadGstBillingProfile());
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -405,6 +411,23 @@ export default function BookingVoucherModal({ booking, onClose }: Props) {
                 </label>
                 {showGstBreakup && (
                   <div className="mt-2 p-3 rounded-xl bg-[#F7F8FA] border border-[#E5EAF0] space-y-1 text-[11px]">
+                    {gstProfile && (gstProfile.companyName || gstProfile.gstin) && (
+                      <div className="pb-1.5 mb-1.5 border-b border-[#E5EAF0] space-y-0.5 text-[#172B2A]">
+                        <div className="font-bold">
+                          Billed To: {gstProfile.companyName || "Commercial Buyer"}
+                        </div>
+                        {gstProfile.gstin && (
+                          <div className="font-mono text-[10px] text-[#475569]">
+                            GSTIN: {gstProfile.gstin}
+                          </div>
+                        )}
+                        {gstProfile.billingAddress && (
+                          <div className="text-[10px] text-[#718096]">
+                            {gstProfile.billingAddress}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     <div className="flex justify-between text-[#718096]">
                       <span>SAC Code 996412 (Passenger Transport — Taxable Value)</span>
                       <span className="font-semibold text-[#172B2A]">₹{taxableValue.toLocaleString("en-IN")}</span>

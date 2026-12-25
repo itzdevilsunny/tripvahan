@@ -1,10 +1,16 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { X, ShieldCheck, Car, Compass, Bell, UserCheck, RotateCcw, Settings, BookmarkCheck, Trash2, Send, Upload, Presentation } from "lucide-react";
+import { X, ShieldCheck, Car, Compass, Bell, UserCheck, RotateCcw, Settings, BookmarkCheck, Trash2, Send, Upload, Presentation, Receipt } from "lucide-react";
 import { UserRole } from "@/lib/types";
 import { useAuth } from "@/lib/authContext";
 import { SavedTripDraft, deleteTripDraft, loadSavedDrafts } from "@/lib/tripDrafts";
+import {
+  clearGstBillingProfile,
+  isValidGstin,
+  loadGstBillingProfile,
+  saveGstBillingProfile,
+} from "@/lib/gstBillingProfile";
 import {
   SHOWCASE_EVENT,
   isShowcaseModeEnabled,
@@ -65,11 +71,20 @@ export default function SettingsModal({
   const { user, profile, role: authRole } = useAuth();
   const [savedDrafts, setSavedDrafts] = useState<SavedTripDraft[]>([]);
   const [showcaseEnabled, setShowcaseEnabled] = useState(false);
+  const [gstCompany, setGstCompany] = useState("");
+  const [gstin, setGstin] = useState("");
+  const [gstAddress, setGstAddress] = useState("");
+  const [gstMsg, setGstMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
     setSavedDrafts(loadSavedDrafts());
     setShowcaseEnabled(isShowcaseModeEnabled());
+    const existingGst = loadGstBillingProfile();
+    setGstCompany(existingGst?.companyName || "");
+    setGstin(existingGst?.gstin || "");
+    setGstAddress(existingGst?.billingAddress || "");
+    setGstMsg(null);
     const refreshDrafts = () => setSavedDrafts(loadSavedDrafts());
     const refreshShowcase = () => setShowcaseEnabled(isShowcaseModeEnabled());
     window.addEventListener("tripvahan:drafts-updated", refreshDrafts);
@@ -299,6 +314,82 @@ export default function SettingsModal({
                 })}
               </div>
             )}
+          </div>
+
+          {/* Saved Corporate GST Billing Profile */}
+          <div className="p-3.5 rounded-2xl bg-[#F7F8FA] border border-[#E5EAF0] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Receipt className="w-3.5 h-3.5 text-[#075E54]" />
+                <h3 className="text-xs font-semibold text-[#172B2A]">GST Billing Profile (Optional)</h3>
+              </div>
+              {(gstCompany || gstin) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearGstBillingProfile();
+                    setGstCompany("");
+                    setGstin("");
+                    setGstAddress("");
+                    setGstMsg("Cleared GST billing profile.");
+                  }}
+                  className="text-[10px] font-semibold text-red-600 hover:underline cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <p className="text-[11px] text-[#718096] leading-snug">
+              Auto-fills buyer GSTIN details on printable SAC 996412 booking vouchers.
+            </p>
+            <div className="space-y-2">
+              <input
+                type="text"
+                value={gstCompany}
+                onChange={(e) => setGstCompany(e.target.value)}
+                placeholder="Company / Organization name"
+                className="w-full px-3 py-2 rounded-xl border border-[#E5EAF0] bg-white text-xs focus:outline-none focus:border-[#075E54]"
+              />
+              <input
+                type="text"
+                value={gstin}
+                onChange={(e) => setGstin(e.target.value.toUpperCase().slice(0, 15))}
+                placeholder="GSTIN (15 chars, e.g. 07ABCDE1234F1Z5)"
+                className="w-full px-3 py-2 rounded-xl border border-[#E5EAF0] bg-white text-xs font-mono uppercase focus:outline-none focus:border-[#075E54]"
+              />
+              <input
+                type="text"
+                value={gstAddress}
+                onChange={(e) => setGstAddress(e.target.value)}
+                placeholder="Billing address (optional)"
+                className="w-full px-3 py-2 rounded-xl border border-[#E5EAF0] bg-white text-xs focus:outline-none focus:border-[#075E54]"
+              />
+              <div className="flex items-center justify-between gap-2">
+                {gstMsg ? (
+                  <span className="text-[10px] font-medium text-[#075E54]">{gstMsg}</span>
+                ) : (
+                  <span className="text-[10px] text-[#718096]">Saved on this device</span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (gstin && !isValidGstin(gstin)) {
+                      setGstMsg("Enter a valid 15-character GSTIN.");
+                      return;
+                    }
+                    saveGstBillingProfile({
+                      companyName: gstCompany,
+                      gstin,
+                      billingAddress: gstAddress,
+                    });
+                    setGstMsg("GST profile saved!");
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#075E54] hover:bg-[#064e46] text-white text-[11px] font-semibold cursor-pointer"
+                >
+                  Save GST
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Workspace View / Role Switcher */}
