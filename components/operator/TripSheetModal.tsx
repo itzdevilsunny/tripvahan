@@ -28,6 +28,8 @@ interface Props {
 export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
   const { showToast } = useToast();
   const { user } = useAuth();
+  const [lang, setLang] = useState<"en" | "hi">("en");
+  const hi = lang === "hi";
   const [savedDrivers, setSavedDrivers] = useState<SavedDriver[]>([]);
   const [sheet, setSheet] = useState<TripSheet | null>(null);
   const [loading, setLoading] = useState(true);
@@ -244,20 +246,44 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
           <div className="flex items-center gap-2">
             <ClipboardList className="w-5 h-5 text-emerald-400" />
             <div>
-              <h3 className="text-sm font-bold leading-tight">Assign Driver & Digital Trip Sheet</h3>
+              <h3 className="text-sm font-bold leading-tight">
+                {hi ? "ड्राइवर और डिजिटल ट्रिप शीट" : "Assign Driver & Digital Trip Sheet"}
+              </h3>
               <p className="text-[11px] text-slate-300">
                 #{booking.booking_code} · {booking.vehicle_reg}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close trip sheet modal"
-            className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="flex bg-slate-800 p-0.5 rounded-lg border border-slate-700 text-[10px] font-bold">
+              <button
+                type="button"
+                onClick={() => setLang("en")}
+                className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
+                  lang === "en" ? "bg-emerald-600 text-white" : "text-slate-300 hover:text-white"
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang("hi")}
+                className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
+                  lang === "hi" ? "bg-emerald-600 text-white" : "text-slate-300 hover:text-white"
+                }`}
+              >
+                हिंदी
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close trip sheet modal"
+              className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         <div className="p-4 sm:p-5 space-y-4">
@@ -281,12 +307,20 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                 <form onSubmit={handleAssignDriver} className="space-y-3 p-3.5 rounded-2xl border border-[#E5EAF0]">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-[#172B2A]">
                     <UserCheck className="w-4 h-4 text-[#075E54]" />
-                    <span>{status === "assigned" ? "Update Driver / Reissue Start OTP" : "Assign Verified Driver"}</span>
+                    <span>
+                      {status === "assigned"
+                        ? hi
+                          ? "ड्राइवर विवरण बदलें / नया ओटीपी भेजें"
+                          : "Update Driver / Reissue Start OTP"
+                        : hi
+                        ? "ड्राइवर विवरण दर्ज करें"
+                        : "Assign Verified Driver"}
+                    </span>
                   </div>
                   {savedDrivers.length > 0 && (
                     <div className="space-y-1">
                       <label className="text-[10px] font-semibold uppercase tracking-wider text-[#718096]">
-                        Quick Pick From Saved Roster
+                        {hi ? "सहेजे गए ड्राइवर में से चुनें" : "Quick Pick From Saved Roster"}
                       </label>
                       <select
                         defaultValue=""
@@ -323,7 +357,7 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                     required
                     value={driverName}
                     onChange={(e) => setDriverName(e.target.value)}
-                    placeholder="Driver full name"
+                    placeholder={hi ? "ड्राइवर का पूरा नाम" : "Driver full name"}
                     className="w-full px-3 py-2 text-xs rounded-xl border border-[#E5EAF0] focus:outline-none focus:border-[#075E54]"
                   />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -334,7 +368,7 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                         required
                         value={driverPhone}
                         onChange={(e) => setDriverPhone(e.target.value)}
-                        placeholder="+91 98XXXXXXXX"
+                        placeholder={hi ? "मोबाइल नंबर (+91 ...)" : "+91 98XXXXXXXX"}
                         className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-[#E5EAF0] focus:outline-none focus:border-[#075E54]"
                       />
                     </div>
@@ -343,7 +377,7 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                       required
                       value={driverLicense}
                       onChange={(e) => setDriverLicense(e.target.value)}
-                      placeholder="DL Number (e.g. DL01-2020-...)"
+                      placeholder={hi ? "ड्राइविंग लाइसेंस नंबर" : "DL Number (e.g. DL01-2020-...)"}
                       className="w-full px-3 py-2 text-xs rounded-xl border border-[#E5EAF0] uppercase focus:outline-none focus:border-[#075E54]"
                     />
                   </div>
@@ -352,7 +386,17 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                     disabled={submitting}
                     className="w-full py-2.5 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white text-xs font-semibold disabled:opacity-60 cursor-pointer"
                   >
-                    {submitting ? "Saving..." : status === "assigned" ? "Update Driver & Reissue Start OTP" : "Assign Driver & Issue Start OTP"}
+                    {submitting
+                      ? hi
+                        ? "सहेजा जा रहा है..."
+                        : "Saving..."
+                      : status === "assigned"
+                      ? hi
+                        ? "अपडेट करें और नया ओटीपी भेजें"
+                        : "Update Driver & Reissue Start OTP"
+                      : hi
+                      ? "ड्राइवर जोड़ें और ओटीपी भेजें"
+                      : "Assign Driver & Issue Start OTP"}
                   </button>
                 </form>
               )}
@@ -362,7 +406,11 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                 <form onSubmit={handleVerifyStart} className="space-y-3 p-3.5 rounded-2xl border border-emerald-200 bg-[#F0FAF6]">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-[#075E54]">
                     <KeyRound className="w-4 h-4" />
-                    <span>Enter Traveller Start OTP to Begin Trip</span>
+                    <span>
+                      {hi
+                        ? "यात्रा शुरू करने के लिए यात्री का ओटीपी दर्ज करें"
+                        : "Enter Traveller Start OTP to Begin Trip"}
+                    </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input
@@ -372,7 +420,7 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                       required
                       value={startOtp}
                       onChange={(e) => setStartOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      placeholder="6-digit Start OTP"
+                      placeholder={hi ? "6 अंकों का ओटीपी दर्ज करें" : "6-digit Start OTP"}
                       className="w-full px-3 py-2 text-xs font-mono tracking-widest rounded-xl border border-emerald-300 bg-white focus:outline-none focus:border-[#075E54]"
                     />
                     <div className="relative">
@@ -383,7 +431,7 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                         step="0.1"
                         value={odoStart}
                         onChange={(e) => setOdoStart(e.target.value)}
-                        placeholder="Opening Odometer (km)"
+                        placeholder={hi ? "शुरुआती ओडोमीटर रीडिंग (किमी)" : "Opening Odometer (km)"}
                         className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-emerald-300 bg-white focus:outline-none focus:border-[#075E54]"
                       />
                     </div>
@@ -393,7 +441,13 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                     disabled={submitting}
                     className="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold disabled:opacity-60 cursor-pointer"
                   >
-                    {submitting ? "Verifying..." : "Verify Start OTP & Start Trip"}
+                    {submitting
+                      ? hi
+                        ? "सत्यापित हो रहा है..."
+                        : "Verifying..."
+                      : hi
+                      ? "ओटीपी सत्यापित करें और यात्रा शुरू करें"
+                      : "Verify Start OTP & Start Trip"}
                   </button>
                 </form>
               )}
@@ -403,7 +457,11 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                 <form onSubmit={handleVerifyEnd} className="space-y-3 p-3.5 rounded-2xl border border-emerald-200 bg-[#F0FAF6]">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-[#075E54]">
                     <ShieldCheck className="w-4 h-4" />
-                    <span>Enter Traveller End OTP to Complete Trip</span>
+                    <span>
+                      {hi
+                        ? "यात्रा समाप्त करने के लिए यात्री का ओटीपी दर्ज करें"
+                        : "Enter Traveller End OTP to Complete Trip"}
+                    </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input
@@ -413,7 +471,7 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                       required
                       value={endOtp}
                       onChange={(e) => setEndOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      placeholder="6-digit End OTP"
+                      placeholder={hi ? "6 अंकों का समाप्ति ओटीपी" : "6-digit End OTP"}
                       className="w-full px-3 py-2 text-xs font-mono tracking-widest rounded-xl border border-emerald-300 bg-white focus:outline-none focus:border-[#075E54]"
                     />
                     <div className="relative">
@@ -424,7 +482,7 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                         step="0.1"
                         value={odoEnd}
                         onChange={(e) => setOdoEnd(e.target.value)}
-                        placeholder="Closing Odometer (km)"
+                        placeholder={hi ? "अंतिम ओडोमीटर रीडिंग (किमी)" : "Closing Odometer (km)"}
                         className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-emerald-300 bg-white focus:outline-none focus:border-[#075E54]"
                       />
                     </div>
@@ -433,7 +491,11 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                     rows={2}
                     value={tripNotes}
                     onChange={(e) => setTripNotes(e.target.value)}
-                    placeholder="Optional trip notes (tolls, extra stops, vehicle condition)"
+                    placeholder={
+                      hi
+                        ? "वैकल्पिक यात्रा टिप्पणी (टोल, अतिरिक्त स्टॉप)"
+                        : "Optional trip notes (tolls, extra stops, vehicle condition)"
+                    }
                     className="w-full px-3 py-2 text-xs rounded-xl border border-emerald-300 bg-white focus:outline-none focus:border-[#075E54]"
                   />
                   <button
@@ -441,7 +503,13 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                     disabled={submitting}
                     className="w-full py-2.5 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white text-xs font-semibold disabled:opacity-60 cursor-pointer"
                   >
-                    {submitting ? "Completing..." : "Verify End OTP & Complete Trip"}
+                    {submitting
+                      ? hi
+                        ? "पूर्ण किया जा रहा है..."
+                        : "Completing..."
+                      : hi
+                      ? "ओटीपी सत्यापित करें और यात्रा समाप्त करें"
+                      : "Verify End OTP & Complete Trip"}
                   </button>
                 </form>
               )}
@@ -451,14 +519,26 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                 <div className="p-4 rounded-2xl bg-[#DDF7ED] border border-[#075E54]/20 space-y-2 text-xs text-[#172B2A]">
                   <div className="flex items-center gap-2 font-bold text-[#075E54]">
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Trip Sheet Completed & OTP Verified</span>
+                    <span>
+                      {hi ? "ट्रिप शीट पूर्ण और ओटीपी सत्यापित" : "Trip Sheet Completed & OTP Verified"}
+                    </span>
                   </div>
-                  <p>Driver: <strong>{sheet.driver_name}</strong> ({sheet.driver_phone})</p>
-                  <p>License: <span className="font-mono">{sheet.driver_license_no}</span></p>
+                  <p>
+                    {hi ? "ड्राइवर:" : "Driver:"} <strong>{sheet.driver_name}</strong> ({sheet.driver_phone})
+                  </p>
+                  <p>
+                    {hi ? "लाइसेंस:" : "License:"} <span className="font-mono">{sheet.driver_license_no}</span>
+                  </p>
                   {sheet.total_distance_km !== null && (
-                    <p>Total Distance Logged: <strong>{sheet.total_distance_km} km</strong></p>
+                    <p>
+                      {hi ? "कुल दूरी:" : "Total Distance Logged:"} <strong>{sheet.total_distance_km} {hi ? "किमी" : "km"}</strong>
+                    </p>
                   )}
-                  {sheet.trip_notes && <p className="text-[#4A5568]">Notes: {sheet.trip_notes}</p>}
+                  {sheet.trip_notes && (
+                    <p className="text-[#4A5568]">
+                      {hi ? "टिप्पणी:" : "Notes:"} {sheet.trip_notes}
+                    </p>
+                  )}
                 </div>
               )}
 

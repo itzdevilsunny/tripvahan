@@ -28,6 +28,7 @@ import { calculateCancellationRefund } from "@/lib/cancellationPolicy";
 import BookingVoucherModal from "./BookingVoucherModal";
 import BookingPaymentModal from "./BookingPaymentModal";
 import BookingReviewModal from "./BookingReviewModal";
+import SafetySosCard from "./SafetySosCard";
 
 interface BookingsViewProps {
   onPlanNewTrip: () => void;
@@ -268,6 +269,9 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
                     )}
                   </div>
                 </div>
+
+                {/* Family & Women Safety / SOS Card (active journeys only) */}
+                {!isCancelled && <SafetySosCard booking={b} />}
 
                 {/* Locked Fare & Settlement note */}
                 <div className="pt-2 border-t border-[#E5EAF0] flex items-center justify-between">
