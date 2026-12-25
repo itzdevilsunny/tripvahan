@@ -16,6 +16,8 @@ import { Booking, TripSheet } from "@/lib/types";
 import { supabase } from "@/lib/supabase";
 import { useToast } from "@/components/common/ToastProvider";
 import { PARTNER_RATE_CARDS, inferVehicleTier } from "@/lib/routeUtils";
+import { loadSavedDrivers, getDlExpiryStatus, SavedDriver } from "@/lib/driverRoster";
+import { useAuth } from "@/lib/authContext";
 
 interface Props {
   booking: Booking;
@@ -25,6 +27,8 @@ interface Props {
 
 export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
   const { showToast } = useToast();
+  const { user } = useAuth();
+  const [savedDrivers, setSavedDrivers] = useState<SavedDriver[]>([]);
   const [sheet, setSheet] = useState<TripSheet | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +50,10 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
   const defaultExtraRate = PARTNER_RATE_CARDS[inferVehicleTier(4, 4)].ratePerKm;
   const [bookedKmInput, setBookedKmInput] = useState<string>("500");
   const [extraKmRateInput, setExtraKmRateInput] = useState<string>(String(defaultExtraRate));
+
+  useEffect(() => {
+    setSavedDrivers(loadSavedDrivers(user?.id));
+  }, [user?.id]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -266,6 +274,41 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                     <UserCheck className="w-4 h-4 text-[#075E54]" />
                     <span>{status === "assigned" ? "Update Driver / Reissue Start OTP" : "Assign Verified Driver"}</span>
                   </div>
+                  {savedDrivers.length > 0 && (
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-semibold uppercase tracking-wider text-[#718096]">
+                        Quick Pick From Saved Roster
+                      </label>
+                      <select
+                        defaultValue=""
+                        onChange={(e) => {
+                          const picked = savedDrivers.find((d) => d.id === e.target.value);
+                          if (!picked) return;
+                          setDriverName(picked.name);
+                          setDriverPhone(picked.phone);
+                          setDriverLicense(picked.license_no);
+                          const exp = getDlExpiryStatus(picked.license_expiry);
+                          if (exp.status === "expired") {
+                            showToast(`Warning: ${picked.name}'s DL is marked expired.`, "error");
+                          } else {
+                            showToast(`Autofilled ${picked.name}'s details.`, "success");
+                          }
+                        }}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-[#E5EAF0] bg-[#F7F8FA] focus:outline-none focus:border-[#075E54]"
+                      >
+                        <option value="">Select saved driver (optional)...</option>
+                        {savedDrivers.map((d) => {
+                          const exp = getDlExpiryStatus(d.license_expiry);
+                          return (
+                            <option key={d.id} value={d.id}>
+                              {d.name} · {d.license_no}
+                              {exp.status === "expired" ? " (DL Expired)" : exp.status === "expiring_soon" ? ` (${exp.label})` : ""}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  )}
                   <input
                     type="text"
                     required

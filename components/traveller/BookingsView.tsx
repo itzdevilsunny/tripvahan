@@ -23,6 +23,7 @@ import { dataService } from "@/lib/dataService";
 import { useAuth } from "@/lib/authContext";
 import { useToast } from "@/components/common/ToastProvider";
 import { getVehicleImage } from "@/lib/mediaAssets";
+import { calculateCancellationRefund } from "@/lib/cancellationPolicy";
 import BookingVoucherModal from "./BookingVoucherModal";
 import BookingPaymentModal from "./BookingPaymentModal";
 import BookingReviewModal from "./BookingReviewModal";
@@ -173,34 +174,41 @@ export default function BookingsView({ onPlanNewTrip }: BookingsViewProps) {
 
                   {isCancelled ? (
                     <div className="p-2 rounded-lg bg-red-50 border border-red-200 text-center">
-                      <span className="text-xs font-semibold text-red-700">Journey Cancelled & Vehicle Released</span>
+                      <span className="text-xs font-semibold text-red-700">Journey Cancelled &amp; Vehicle Released</span>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-4 gap-1 text-center text-[10px]">
+                    <div className="grid grid-cols-5 gap-1 text-center text-[9px] sm:text-[10px]">
                       {/* Step 1: Confirmed */}
                       <div className="space-y-1">
                         <div className="h-1.5 rounded-full bg-[#075E54]" />
-                        <span className="font-semibold text-[#075E54]">1. Confirmed</span>
+                        <span className="font-semibold text-[#075E54]">Confirmed</span>
                       </div>
-                      {/* Step 2: Dispatched */}
+                      {/* Step 2: Driver Assigned */}
                       <div className="space-y-1">
-                        <div className={`h-1.5 rounded-full ${["Dispatched", "Ongoing", "Completed"].includes(b.journey_status) ? "bg-[#075E54]" : "bg-slate-200"}`} />
-                        <span className={["Dispatched", "Ongoing", "Completed"].includes(b.journey_status) ? "font-semibold text-[#075E54]" : "text-[#718096]"}>
-                          2. Dispatched
+                        <div className={`h-1.5 rounded-full ${["Dispatched", "Ongoing", "Completed"].includes(b.journey_status) || Boolean(b.driver_phone) ? "bg-[#075E54]" : "bg-slate-200"}`} />
+                        <span className={["Dispatched", "Ongoing", "Completed"].includes(b.journey_status) || Boolean(b.driver_phone) ? "font-semibold text-[#075E54]" : "text-[#718096]"}>
+                          Assigned
                         </span>
                       </div>
                       {/* Step 3: Ongoing */}
                       <div className="space-y-1">
                         <div className={`h-1.5 rounded-full ${["Ongoing", "Completed"].includes(b.journey_status) ? "bg-[#075E54]" : "bg-slate-200"}`} />
                         <span className={["Ongoing", "Completed"].includes(b.journey_status) ? "font-semibold text-[#075E54]" : "text-[#718096]"}>
-                          3. Ongoing
+                          Ongoing
                         </span>
                       </div>
                       {/* Step 4: Completed */}
                       <div className="space-y-1">
                         <div className={`h-1.5 rounded-full ${b.journey_status === "Completed" ? "bg-[#075E54]" : "bg-slate-200"}`} />
                         <span className={b.journey_status === "Completed" ? "font-semibold text-[#075E54]" : "text-[#718096]"}>
-                          4. Completed
+                          Completed
+                        </span>
+                      </div>
+                      {/* Step 5: Paid & Reviewed */}
+                      <div className="space-y-1">
+                        <div className={`h-1.5 rounded-full ${b.journey_status === "Completed" && b.payment_status === "fully_paid" ? "bg-emerald-500" : "bg-slate-200"}`} />
+                        <span className={b.journey_status === "Completed" && b.payment_status === "fully_paid" ? "font-semibold text-emerald-700" : "text-[#718096]"}>
+                          Paid
                         </span>
                       </div>
                     </div>
@@ -226,23 +234,34 @@ export default function BookingsView({ onPlanNewTrip }: BookingsViewProps) {
                     </div>
                   </div>
 
-                  {/* Contact Operator / WhatsApp */}
-                  <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                    {b.operator_phone && b.operator_phone.trim().length >= 10 ? (
+                  {/* Contact Driver / Operator WhatsApp */}
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-end sm:self-center">
+                    {b.driver_phone && b.driver_phone.trim().length >= 10 && (
                       <a
-                        href={`https://wa.me/${b.operator_phone.replace(/[^0-9]/g, "")}?text=Hello%20${encodeURIComponent(b.operator_name)},%20regarding%20Tripvahan%20Booking%20%23${b.booking_code}%20for%20${encodeURIComponent(b.circuit_title)}`}
+                        href={`tel:${b.driver_phone.replace(/[^0-9+]/g, "")}`}
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white transition-colors text-xs font-medium flex items-center gap-1"
+                        title="Call Assigned Driver"
+                      >
+                        <Phone className="w-3.5 h-3.5" />
+                        <span>Call Driver</span>
+                      </a>
+                    )}
+                    {(b.driver_phone && b.driver_phone.trim().length >= 10) ||
+                    (b.operator_phone && b.operator_phone.trim().length >= 10) ? (
+                      <a
+                        href={`https://wa.me/${(b.driver_phone || b.operator_phone || "").replace(/[^0-9]/g, "")}?text=Hello%20${encodeURIComponent(b.operator_name)},%20regarding%20Tripvahan%20Booking%20%23${b.booking_code}%20for%20${encodeURIComponent(b.circuit_title)}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="px-3 py-1.5 rounded-lg bg-[#DDF7ED] text-[#075E54] hover:bg-[#075E54] hover:text-white transition-colors text-xs font-medium flex items-center gap-1.5"
-                        title="Contact Operator via WhatsApp"
+                        title="WhatsApp Dispatch"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
-                        <span>Chat on WhatsApp</span>
+                        <span>WhatsApp Dispatch</span>
                       </a>
                     ) : (
                       <div className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-[11px] flex items-center gap-1" title="Direct operator phone number has not been published or verified yet">
                         <MessageCircle className="w-3 h-3 text-slate-400" />
-                        <span>Operator contact unavailable</span>
+                        <span>Contact pending dispatch</span>
                       </div>
                     )}
                   </div>
@@ -307,42 +326,76 @@ export default function BookingsView({ onPlanNewTrip }: BookingsViewProps) {
         </div>
       )}
 
-      {/* Cancellation Confirmation Dialog */}
-      {cancellingBookingId && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-5 border border-[#E5EAF0] shadow-lg space-y-3.5 animate-in fade-in duration-200">
-            <div className="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">
-              <AlertTriangle className="w-5 h-5" />
-            </div>
+      {/* Cancellation Confirmation Dialog with Tiered Refund Preview */}
+      {cancellingBookingId && (() => {
+        const target = bookings.find((b) => b.id === cancellingBookingId);
+        const refund = target
+          ? calculateCancellationRefund({
+              totalAmountInr: target.total_amount,
+              advancePaidInr: target.advance_paid_inr,
+              pickupDate: target.pickup_date || target.start_date,
+            })
+          : null;
+        return (
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl max-w-sm w-full p-5 border border-[#E5EAF0] shadow-lg space-y-3.5 animate-in fade-in duration-200">
+              <div className="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
 
-            <div className="text-center space-y-1">
-              <h3 className="font-bold text-[#172B2A] text-base">Confirm Cancellation</h3>
-              <p className="text-xs text-[#718096] leading-relaxed">
-                Are you sure you want to cancel this booking? The assigned vehicle will be released and the trip request will return to the active marketplace.
-              </p>
-            </div>
+              <div className="text-center space-y-1">
+                <h3 className="font-bold text-[#172B2A] text-base">Confirm Cancellation</h3>
+                <p className="text-xs text-[#718096] leading-relaxed">
+                  Are you sure you want to cancel this booking? The assigned vehicle will be released back to the marketplace.
+                </p>
+              </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setCancellingBookingId(null)}
-                disabled={isCancelling}
-                className="py-2.5 rounded-xl border border-[#E5EAF0] text-xs font-semibold text-[#718096] hover:text-[#172B2A] hover:bg-slate-50 cursor-pointer"
-              >
-                Keep Booking
-              </button>
-              <button
-                type="button"
-                onClick={() => handleCancelBooking(cancellingBookingId)}
-                disabled={isCancelling}
-                className="py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-              >
-                {isCancelling ? "Cancelling..." : "Yes, Cancel"}
-              </button>
+              {refund && (
+                <div className="p-3 rounded-xl bg-[#F7F8FA] border border-[#E5EAF0] space-y-1.5 text-xs">
+                  <div className="flex justify-between items-center">
+                    <span className="font-semibold text-[#172B2A]">{refund.tierLabel}</span>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E5EAF0] text-[#475569]">
+                      {refund.windowLabel}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[#718096]">
+                    <span>Amount Paid So Far</span>
+                    <span className="font-semibold text-[#172B2A]">₹{refund.amountPaidInr.toLocaleString("en-IN")}</span>
+                  </div>
+                  <div className="flex justify-between text-[#718096]">
+                    <span>Cancellation Fee</span>
+                    <span className="font-semibold text-red-700">₹{refund.cancellationFeeInr.toLocaleString("en-IN")}</span>
+                  </div>
+                  <div className="flex justify-between pt-1.5 border-t border-[#E5EAF0] font-bold">
+                    <span className="text-[#172B2A]">Estimated Refund</span>
+                    <span className="text-[#075E54]">₹{refund.estimatedRefundInr.toLocaleString("en-IN")}</span>
+                  </div>
+                  <p className="text-[10px] text-[#718096] leading-snug pt-0.5">{refund.summary}</p>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setCancellingBookingId(null)}
+                  disabled={isCancelling}
+                  className="py-2.5 rounded-xl border border-[#E5EAF0] text-xs font-semibold text-[#718096] hover:text-[#172B2A] hover:bg-slate-50 cursor-pointer"
+                >
+                  Keep Booking
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCancelBooking(cancellingBookingId)}
+                  disabled={isCancelling}
+                  className="py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                >
+                  {isCancelling ? "Cancelling..." : "Yes, Cancel"}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Official Commercial Transit Voucher Modal */}
       {selectedVoucherBooking && (

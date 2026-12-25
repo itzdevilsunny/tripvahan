@@ -18,6 +18,7 @@ import confetti from "canvas-confetti";
 import { Booking, Quotation } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
 import { useAuth } from "@/lib/authContext";
+import { CANCELLATION_TIERS } from "@/lib/cancellationPolicy";
 import AuthModal from "@/components/common/AuthModal";
 
 interface BookingModalProps {
@@ -245,6 +246,19 @@ export default function BookingModal({
                 <p className="leading-relaxed">
                   <strong className="text-[#172B2A]">Direct Pilot Settlement:</strong> Token deposit and balance trip payment are settled directly with the verified operator upon dispatch. Tripvahan charges zero platform commission during this pilot.
                 </p>
+              </div>
+            </div>
+
+            {/* Tiered Cancellation & Refund Preview */}
+            <div className="p-3 rounded-xl bg-amber-50/50 border border-amber-200/80 space-y-1.5 text-[11px]">
+              <div className="font-bold text-amber-900">Cancellation &amp; Refund Policy</div>
+              <div className="space-y-1">
+                {CANCELLATION_TIERS.map((t) => (
+                  <div key={t.window} className="flex items-center justify-between gap-2 text-[#475569]">
+                    <span className="font-medium text-[#172B2A]">{t.window}</span>
+                    <span className="text-right">{t.fee}</span>
+                  </div>
+                ))}
               </div>
             </div>
 

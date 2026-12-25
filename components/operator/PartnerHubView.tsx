@@ -23,6 +23,8 @@ import QuoteSubmitterModal from "./QuoteSubmitterModal";
 import OperatorDocumentManager from "./OperatorDocumentManager";
 import TripSheetModal from "./TripSheetModal";
 import PartnerRateCardEditor from "./PartnerRateCardEditor";
+import SavedDriversPanel from "./SavedDriversPanel";
+import PartnerEarningsLedger from "./PartnerEarningsLedger";
 import AuthModal from "@/components/common/AuthModal";
 
 export default function PartnerHubView() {
@@ -490,6 +492,12 @@ export default function PartnerHubView() {
 
       {/* 5b. Supabase-backed Partner Rate Card Editor */}
       <PartnerRateCardEditor />
+
+      {/* 5c. Partner Earnings & Payout Ledger */}
+      <PartnerEarningsLedger bookings={bookings} />
+
+      {/* 5d. Saved Driver Roster (autofills Trip Sheets) */}
+      <SavedDriversPanel operatorId={user?.id} />
 
       {/* 6. Confirmed Operator Bookings */}
       {bookings.length > 0 && (
