@@ -18,10 +18,12 @@ import {
   Shield,
   FileCheck,
   Route,
+  Scale,
 } from "lucide-react";
 import { Quotation, TripRequest } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
 import { getVehicleImage } from "@/lib/mediaAssets";
+import QuoteComparisonModal from "./QuoteComparisonModal";
 
 interface CabOffersViewProps {
   tripRequest?: TripRequest | null;
@@ -40,6 +42,8 @@ export default function CabOffersView({
   const [activeFilter, setActiveFilter] = useState<"all" | "lowest" | "top_rated">("all");
   const [expandedDetailsId, setExpandedDetailsId] = useState<string | null>(null);
   const [likedQuotes, setLikedQuotes] = useState<Record<string, boolean>>({});
+  const [selectedCompareIds, setSelectedCompareIds] = useState<string[]>([]);
+  const [showCompareModal, setShowCompareModal] = useState(false);
 
   useEffect(() => {
     async function loadQuotes() {
@@ -115,6 +119,18 @@ export default function CabOffersView({
   const toggleLike = (quoteId: string) => {
     setLikedQuotes((prev) => ({ ...prev, [quoteId]: !prev[quoteId] }));
   };
+
+  const toggleCompare = (quoteId: string) => {
+    setSelectedCompareIds((prev) => {
+      if (prev.includes(quoteId)) return prev.filter((id) => id !== quoteId);
+      if (prev.length >= 4) return prev;
+      return [...prev, quoteId];
+    });
+  };
+
+  const selectedCompareQuotes = availableQuotations.filter((q) =>
+    selectedCompareIds.includes(q.id)
+  );
 
   return (
     <div className="max-w-5xl mx-auto pb-24 md:pb-12 px-4 sm:px-6 space-y-5 pt-4">
@@ -428,7 +444,7 @@ export default function CabOffersView({
                   </div>
 
                   {/* Bottom Row: Price & Action */}
-                  <div className="pt-2 border-t border-[#E5EAF0] flex items-center justify-between gap-3">
+                  <div className="pt-2 border-t border-[#E5EAF0] flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <div className="text-xl sm:text-2xl font-bold text-[#075E54]">
                         {splitFare ? `₹${perPerson.toLocaleString("en-IN")}` : `₹${quote.total_quote.toLocaleString("en-IN")}`}
@@ -438,14 +454,32 @@ export default function CabOffersView({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onSelectQuotation(quote)}
-                      className="px-5 py-2.5 rounded-xl bg-[#DDF7ED] hover:bg-[#075E54] text-[#075E54] hover:text-white font-semibold text-xs sm:text-sm flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
-                    >
-                      <span>View Details</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {availableQuotations.length >= 2 && (
+                        <button
+                          type="button"
+                          onClick={() => toggleCompare(quote.id)}
+                          disabled={!selectedCompareIds.includes(quote.id) && selectedCompareIds.length >= 4}
+                          className={`px-3 py-2.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                            selectedCompareIds.includes(quote.id)
+                              ? "bg-[#075E54] text-white border-[#075E54]"
+                              : "bg-white text-[#172B2A] border-[#E5EAF0] hover:border-[#075E54]/40"
+                          }`}
+                        >
+                          <Scale className="w-3.5 h-3.5" />
+                          <span>{selectedCompareIds.includes(quote.id) ? "Selected" : "Compare"}</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => onSelectQuotation(quote)}
+                        className="px-5 py-2.5 rounded-xl bg-[#DDF7ED] hover:bg-[#075E54] text-[#075E54] hover:text-white font-semibold text-xs sm:text-sm flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                      >
+                        <span>View Details</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -524,6 +558,46 @@ export default function CabOffersView({
       <p className="text-[11px] text-center text-[#718096] px-4 leading-normal">
         Quotation prices are binding only upon operator contract confirmation. Real Live Data connected via Supabase PostgreSQL.
       </p>
+
+      {/* Sticky Compare Bar (appears when 1+ quotes selected) */}
+      {selectedCompareQuotes.length > 0 && (
+        <div className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-30 max-w-md w-[92%] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-4 duration-200">
+          <div className="flex items-center gap-2 min-w-0">
+            <Scale className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="text-xs font-semibold truncate">
+              {selectedCompareQuotes.length} of 4 selected
+              {selectedCompareQuotes.length < 2 ? " (pick 1 more)" : ""}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSelectedCompareIds([])}
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer"
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              disabled={selectedCompareQuotes.length < 2}
+              onClick={() => setShowCompareModal(true)}
+              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-700 disabled:text-slate-400 text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+            >
+              <span>Compare ({selectedCompareQuotes.length})</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Side-by-Side Comparison Matrix Modal */}
+      <QuoteComparisonModal
+        isOpen={showCompareModal}
+        onClose={() => setShowCompareModal(false)}
+        quotes={selectedCompareQuotes}
+        tripRequest={tripRequest}
+        onSelectQuotation={onSelectQuotation}
+      />
     </div>
   );
 }
