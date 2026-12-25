@@ -14,9 +14,11 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Presentation,
 } from "lucide-react";
 import { useAuth } from "@/lib/authContext";
 import { useToast } from "@/components/common/ToastProvider";
+import { setShowcaseModeEnabled } from "@/lib/showcaseMode";
 import { UserRole } from "@/lib/types";
 
 interface AuthModalProps {
@@ -162,7 +164,12 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
       } else {
         const res = await signIn(email, password);
         if (res.error) {
-          setErrorMsg(res.error);
+          const isInvalid = /invalid login credentials/i.test(res.error);
+          setErrorMsg(
+            isInvalid
+              ? "Invalid email or password. If you just registered, confirm your email inbox first (or make sure this account exists on the active Supabase project), or click Forgot Password."
+              : res.error
+          );
         } else {
           setSuccessMsg("Signed in successfully!");
           showToast("Signed in successfully", "success");
@@ -514,6 +521,30 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                     </p>
                   )}
                 </div>
+
+                {/* One-click Demo Showcase Mode (no fake passwords, server auth untouched) */}
+                {mode !== "forgot" && (
+                  <div className="pt-3 border-t border-[#E5EAF0]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowcaseModeEnabled(true);
+                        showToast(
+                          "Demo Showcase Mode enabled! Switch roles & submit demo trips/quotes with no login.",
+                          "success"
+                        );
+                        onClose();
+                      }}
+                      className="w-full py-2.5 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <Presentation className="w-4 h-4 text-amber-700" />
+                      <span>Continue in Demo Showcase (No Login)</span>
+                    </button>
+                    <p className="text-[10px] text-center text-[#718096] mt-1.5">
+                      SEVA First demo runs in browser storage · Real APIs &amp; RLS remain protected.
+                    </p>
+                  </div>
+                )}
               </form>
             </div>
           )}

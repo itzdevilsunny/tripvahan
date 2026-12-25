@@ -26,6 +26,12 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Hide Edge/IE duplicate password reveal & clear icons */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
 /* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

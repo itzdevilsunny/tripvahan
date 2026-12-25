@@ -1,10 +1,15 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { X, ShieldCheck, Car, Compass, Bell, UserCheck, RotateCcw, Settings, BookmarkCheck, Trash2, Send, Upload } from "lucide-react";
+import { X, ShieldCheck, Car, Compass, Bell, UserCheck, RotateCcw, Settings, BookmarkCheck, Trash2, Send, Upload, Presentation } from "lucide-react";
 import { UserRole } from "@/lib/types";
 import { useAuth } from "@/lib/authContext";
 import { SavedTripDraft, deleteTripDraft, loadSavedDrafts } from "@/lib/tripDrafts";
+import {
+  SHOWCASE_EVENT,
+  isShowcaseModeEnabled,
+  setShowcaseModeEnabled,
+} from "@/lib/showcaseMode";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -59,13 +64,20 @@ export default function SettingsModal({
 }: SettingsModalProps) {
   const { user, profile, role: authRole } = useAuth();
   const [savedDrafts, setSavedDrafts] = useState<SavedTripDraft[]>([]);
+  const [showcaseEnabled, setShowcaseEnabled] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setSavedDrafts(loadSavedDrafts());
+    setShowcaseEnabled(isShowcaseModeEnabled());
     const refreshDrafts = () => setSavedDrafts(loadSavedDrafts());
+    const refreshShowcase = () => setShowcaseEnabled(isShowcaseModeEnabled());
     window.addEventListener("tripvahan:drafts-updated", refreshDrafts);
-    return () => window.removeEventListener("tripvahan:drafts-updated", refreshDrafts);
+    window.addEventListener(SHOWCASE_EVENT, refreshShowcase);
+    return () => {
+      window.removeEventListener("tripvahan:drafts-updated", refreshDrafts);
+      window.removeEventListener(SHOWCASE_EVENT, refreshShowcase);
+    };
   }, [isOpen]);
 
   // Close on Escape key
@@ -88,9 +100,9 @@ export default function SettingsModal({
   const isAdminAccount = accountRole === "admin";
   const isPreviewOverride = Boolean(accountRole && accountRole !== currentRole);
 
-  // Admin workspace option is strictly reserved for authenticated Admin accounts
+  // Admin workspace option is reserved for authenticated Admin accounts (or explicit Demo Showcase Mode)
   const visibleRoleOptions = ROLE_OPTIONS.filter(
-    (opt) => opt.id !== "admin" || isAdminAccount
+    (opt) => opt.id !== "admin" || isAdminAccount || showcaseEnabled
   );
 
   return (
@@ -163,6 +175,39 @@ export default function SettingsModal({
               className="px-3 py-1.5 rounded-xl bg-white border border-[#E5EAF0] text-xs font-semibold text-[#075E54] hover:bg-[#DDF7ED]/50 transition-colors shrink-0 cursor-pointer"
             >
               {user ? "Account" : "Sign In"}
+            </button>
+          </div>
+
+          {/* Demo Showcase Mode Toggle (SEVA First Innovation Challenge) */}
+          <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <Presentation className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-amber-950">Demo Showcase Mode</p>
+                <p className="text-[11px] text-amber-900/80 mt-0.5 leading-snug">
+                  Enables SEVA First role switcher &amp; no-login browser demo quotes. All server APIs, RLS &amp; payment checks stay strictly protected.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showcaseEnabled}
+              aria-label="Toggle Demo Showcase Mode"
+              onClick={() => {
+                const next = !showcaseEnabled;
+                setShowcaseModeEnabled(next);
+                setShowcaseEnabled(next);
+              }}
+              className={`w-10 h-6 rounded-full transition-colors p-0.5 shrink-0 cursor-pointer ${
+                showcaseEnabled ? "bg-amber-600" : "bg-slate-300"
+              }`}
+            >
+              <div
+                className={`bg-white w-5 h-5 rounded-full shadow-xs transform transition-transform ${
+                  showcaseEnabled ? "translate-x-4" : "translate-x-0"
+                }`}
+              />
             </button>
           </div>
 

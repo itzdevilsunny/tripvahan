@@ -26,6 +26,12 @@ import { getVehicleImage } from "@/lib/mediaAssets";
 import QuoteComparisonModal from "./QuoteComparisonModal";
 import GroupShareBar from "@/components/common/GroupShareBar";
 import { buildOffersShareText } from "@/lib/shareItinerary";
+import {
+  SHOWCASE_EVENT,
+  isShowcaseModeEnabled,
+  isShowcaseQuote,
+  loadShowcaseQuotes,
+} from "@/lib/showcaseMode";
 
 interface CabOffersViewProps {
   tripRequest?: TripRequest | null;
@@ -48,18 +54,29 @@ export default function CabOffersView({
   const [showCompareModal, setShowCompareModal] = useState(false);
 
   useEffect(() => {
+    let active = true;
     async function loadQuotes() {
       if (!tripRequest?.id) {
-        setQuotations([]);
-        setLoading(false);
+        if (active) {
+          setQuotations([]);
+          setLoading(false);
+        }
         return;
       }
       setLoading(true);
-      const quotes = await dataService.getQuotations(tripRequest.id);
-      setQuotations(quotes);
-      setLoading(false);
+      const realQuotes = await dataService.getQuotations(tripRequest.id);
+      const demoQuotes = isShowcaseModeEnabled() ? loadShowcaseQuotes(tripRequest.id) : [];
+      if (active) {
+        setQuotations([...demoQuotes, ...realQuotes]);
+        setLoading(false);
+      }
     }
     loadQuotes();
+    window.addEventListener(SHOWCASE_EVENT, loadQuotes);
+    return () => {
+      active = false;
+      window.removeEventListener(SHOWCASE_EVENT, loadQuotes);
+    };
   }, [tripRequest?.id]);
 
   // When no active trip request exists, display an honest empty state with planning CTA
@@ -333,8 +350,12 @@ export default function CabOffersView({
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/20 pointer-events-none" />
 
-                  {/* Top-left: Verified Fleet Partner Badge */}
-                  <div className="absolute top-3 left-3 flex items-center gap-1.5 bg-[#075E54] text-white text-[11px] font-medium px-2.5 py-1 rounded-full shadow-xs">
+                  {/* Top-left: Verified Fleet Partner / Demo Showcase Badge */}
+                  <div
+                    className={`absolute top-3 left-3 flex items-center gap-1.5 text-white text-[11px] font-medium px-2.5 py-1 rounded-full shadow-xs ${
+                      isShowcaseQuote(quote) ? "bg-amber-600" : "bg-[#075E54]"
+                    }`}
+                  >
                     <ShieldCheck className="w-3.5 h-3.5 text-white" />
                     <span>{quote.badge || "Verified Fleet Partner"}</span>
                   </div>

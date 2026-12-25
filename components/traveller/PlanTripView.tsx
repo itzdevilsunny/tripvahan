@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import {
   Route,
@@ -39,6 +39,12 @@ import { SavedTripDraft, saveTripDraft } from "@/lib/tripDrafts";
 import AuthModal from "@/components/common/AuthModal";
 import GroupShareBar from "@/components/common/GroupShareBar";
 import { buildPlanShareText } from "@/lib/shareItinerary";
+import {
+  SHOWCASE_EVENT,
+  isShowcaseModeEnabled,
+  saveShowcaseTrip,
+  setShowcaseModeEnabled,
+} from "@/lib/showcaseMode";
 import AiTripPlannerModal, {
   AssistantTabTarget,
   TransferredAiPlan,
@@ -76,6 +82,14 @@ export default function PlanTripView({
   const { user, profile } = useAuth();
   const { showToast } = useToast();
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showcaseMode, setShowcaseMode] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setShowcaseMode(isShowcaseModeEnabled());
+    sync();
+    window.addEventListener(SHOWCASE_EVENT, sync);
+    return () => window.removeEventListener(SHOWCASE_EVENT, sync);
+  }, []);
 
   // Form state
   const [circuitType, setCircuitType] = useState<string>("Multi-day circuit");
@@ -426,6 +440,46 @@ export default function PlanTripView({
     }
     if (totalPax < 1) {
       setErrorMsg("At least 1 passenger is required.");
+      return;
+    }
+
+    if (!user && showcaseMode) {
+      const demoTrip: TripRequest = {
+        id: `showcase-trip-${Date.now()}`,
+        trip_code: `DEMO-${Math.floor(1000 + Math.random() * 9000)}`,
+        traveler_id: "demo-showcase-traveller",
+        traveler_name: "SEVA Demo Traveller",
+        circuit_title: `${origin} → ${destination}`,
+        origin,
+        destination,
+        stops,
+        circuit_type: circuitType,
+        distance_km: distanceKm,
+        start_date: startDate,
+        end_date: endDate,
+        duration,
+        pickup_time: pickupTime,
+        pickup_address: pickupAddress,
+        travellers_count: totalPax,
+        adults_count: adults,
+        children_count: children,
+        seniors_count: seniors,
+        luggage_bags: totalBags,
+        matched_vehicle_class: matchedVehicle,
+        indicative_budget_min: partnerEstimate.rangeMin,
+        indicative_budget_max: partnerEstimate.rangeMax,
+        target_budget: effectiveTargetBudget,
+        amenities,
+        status: "open",
+        quotes_count: 0,
+        created_at: new Date().toISOString(),
+      };
+      saveShowcaseTrip(demoTrip);
+      showToast(
+        `Demo Showcase trip #${demoTrip.trip_code} created! Switch to Fleet Partner to submit demo quotes.`,
+        "success"
+      );
+      onPublished(demoTrip);
       return;
     }
 
@@ -1148,14 +1202,38 @@ export default function PlanTripView({
 
       {/* Primary Action Button matching Column 4 mockup */}
       <div className="space-y-2 pt-2">
+        {!user && !showcaseMode && (
+          <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-[11px] text-amber-900 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Testing the <strong>SEVA First</strong> demo? Submit trips &amp; quotes without signing in.
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setShowcaseModeEnabled(true);
+                showToast("Demo Showcase Mode enabled! You can submit trips & quotes without signing in.", "success");
+              }}
+              className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer shrink-0"
+            >
+              Enable Demo Mode
+            </button>
+          </div>
+        )}
+
         <button
           type="button"
           onClick={handlePublish}
           disabled={isSubmitting}
-          className="w-full py-3.5 px-5 bg-[#075E54] hover:bg-[#064e46] active:scale-[0.99] text-white rounded-xl font-semibold text-sm shadow-xs flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
+          className={`w-full py-3.5 px-5 active:scale-[0.99] text-white rounded-xl font-semibold text-sm shadow-xs flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer ${
+            !user && showcaseMode
+              ? "bg-amber-600 hover:bg-amber-700"
+              : "bg-[#075E54] hover:bg-[#064e46]"
+          }`}
         >
           {isSubmitting ? (
             <span>Publishing to Fleet Partners...</span>
+          ) : !user && showcaseMode ? (
+            <span>Submit Demo Trip Request →</span>
           ) : !user ? (
             <span>Sign In to Publish Trip Request →</span>
           ) : (

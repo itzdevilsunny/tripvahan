@@ -23,6 +23,11 @@ import { TripRequest } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
 import { useAuth } from "@/lib/authContext";
 import { getDestinationImage, getVehicleImage } from "@/lib/mediaAssets";
+import {
+  SHOWCASE_EVENT,
+  isShowcaseModeEnabled,
+  loadShowcaseTrips,
+} from "@/lib/showcaseMode";
 
 interface TripRequestsMarketplaceProps {
   onSelectForQuote: (trip: TripRequest) => void;
@@ -40,12 +45,15 @@ export default function TripRequestsMarketplace({
   const loadRequests = async () => {
     setLoading(true);
     const data = await dataService.getTripRequests();
-    setRequests(data);
+    const demoTrips = isShowcaseModeEnabled() ? loadShowcaseTrips() : [];
+    setRequests([...demoTrips, ...data]);
     setLoading(false);
   };
 
   useEffect(() => {
     loadRequests();
+    window.addEventListener(SHOWCASE_EVENT, loadRequests);
+    return () => window.removeEventListener(SHOWCASE_EVENT, loadRequests);
   }, []);
 
   const filteredRequests = requests.filter((r) => {
