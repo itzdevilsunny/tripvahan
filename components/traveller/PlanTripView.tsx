@@ -37,6 +37,8 @@ import {
 import { useToast } from "@/components/common/ToastProvider";
 import { SavedTripDraft, saveTripDraft } from "@/lib/tripDrafts";
 import AuthModal from "@/components/common/AuthModal";
+import GroupShareBar from "@/components/common/GroupShareBar";
+import { buildPlanShareText } from "@/lib/shareItinerary";
 import AiTripPlannerModal, {
   AssistantTabTarget,
   TransferredAiPlan,
@@ -1171,6 +1173,28 @@ export default function PlanTripView({
           <BookmarkCheck className="w-4 h-4 text-[#718096]" />
           {draftSaved ? "Saved to Drafts!" : "Save Trip Plan as Draft"}
         </button>
+
+        {origin.trim() && destination.trim() && (
+          <GroupShareBar
+            title="Share Itinerary with Group"
+            subtitle="Send route, dates, group size & fare estimate via WhatsApp or clipboard."
+            shareText={buildPlanShareText({
+              origin,
+              destination,
+              stops,
+              circuitType,
+              startDate,
+              endDate,
+              duration,
+              travellersCount: totalPax,
+              luggageBags: totalBags,
+              distanceKm,
+              matchedVehicle,
+              estimateMin: partnerEstimate.rangeMin,
+              estimateMax: partnerEstimate.rangeMax,
+            })}
+          />
+        )}
       </div>
 
       {/* Trust Badges */}

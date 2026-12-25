@@ -24,6 +24,8 @@ import { Quotation, TripRequest } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
 import { getVehicleImage } from "@/lib/mediaAssets";
 import QuoteComparisonModal from "./QuoteComparisonModal";
+import GroupShareBar from "@/components/common/GroupShareBar";
+import { buildOffersShareText } from "@/lib/shareItinerary";
 
 interface CabOffersViewProps {
   tripRequest?: TripRequest | null;
@@ -175,6 +177,20 @@ export default function CabOffersView({
             ₹{tripRequest.target_budget.toLocaleString("en-IN")}
           </span>
         </div>
+
+        <GroupShareBar
+          compact
+          title={
+            selectedCompareQuotes.length > 0
+              ? `Share ${selectedCompareQuotes.length} shortlisted quote${selectedCompareQuotes.length > 1 ? "s" : ""}`
+              : "Share offers with group"
+          }
+          shareText={buildOffersShareText({
+            tripRequest,
+            quotes: selectedCompareQuotes.length > 0 ? selectedCompareQuotes : availableQuotations,
+            shortlistedCount: selectedCompareQuotes.length,
+          })}
+        />
       </div>
 
       {/* Filter Tabs */}
