@@ -24,8 +24,12 @@ import {
   X,
   Lock,
   Award,
+  IndianRupee,
+  Route,
+  CalendarCheck,
 } from "lucide-react";
-import { ComplianceDocument, OperatorVerificationDetail, VerificationAuditEntry } from "@/lib/types";
+import { Booking, ComplianceDocument, OperatorVerificationDetail, TripRequest, VerificationAuditEntry } from "@/lib/types";
+import { dataService } from "@/lib/dataService";
 import { supabase } from "@/lib/supabase";
 import AuthModal from "@/components/common/AuthModal";
 import { useToast } from "@/components/common/ToastProvider";
@@ -33,11 +37,13 @@ import { useToast } from "@/components/common/ToastProvider";
 export default function AdminVerificationDashboard() {
   const { showToast } = useToast();
   const [operators, setOperators] = useState<OperatorVerificationDetail[]>([]);
+  const [trips, setTrips] = useState<TripRequest[]>([]);
+  const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [showAdminAuthModal, setShowAdminAuthModal] = useState(false);
   const [selectedOperator, setSelectedOperator] = useState<OperatorVerificationDetail | null>(null);
-  const [filterTab, setFilterTab] = useState<"all" | "pending" | "verified" | "rejected">("pending");
+  const [filterTab, setFilterTab] = useState<"all" | "pending" | "verified" | "rejected" | "expiring">("pending");
   const [searchQuery, setSearchQuery] = useState("");
 
   // Rejection modal state
@@ -61,7 +67,13 @@ export default function AdminVerificationDashboard() {
     setAuthError(null);
     try {
       const headers = await getAuthHeaders();
-      const res = await fetch("/api/admin/operators", { headers });
+      const [res, tripList, bookingList] = await Promise.all([
+        fetch("/api/admin/operators", { headers }),
+        dataService.getTripRequests().catch(() => [] as TripRequest[]),
+        dataService.getBookings().catch(() => [] as Booking[]),
+      ]);
+      setTrips(tripList);
+      setBookings(bookingList);
       if (res.ok) {
         const json = await res.json();
         if (json.data) {
@@ -158,9 +170,27 @@ export default function AdminVerificationDashboard() {
     }
   };
 
+  // Helper: check if a document is expired or expiring within 30 days
+  const isDocExpiringSoon = (expiryDate?: string | null) => {
+    if (!expiryDate) return false;
+    const ms = new Date(`${expiryDate}T23:59:59`).getTime();
+    if (Number.isNaN(ms)) return false;
+    const daysLeft = Math.ceil((ms - Date.now()) / 86400000);
+    return daysLeft <= 30;
+  };
+
+  const operatorNeedsAction = (op: OperatorVerificationDetail) => {
+    if (op.verificationStatus === "pending" || op.verificationStatus === "rejected") return true;
+    return (op.documents || []).some((d) => isDocExpiringSoon(d.expiry_date));
+  };
+
   // Filter & Search
   const filteredOperators = operators.filter((op) => {
-    if (filterTab !== "all" && op.verificationStatus !== filterTab) return false;
+    if (filterTab === "expiring") {
+      if (!operatorNeedsAction(op)) return false;
+    } else if (filterTab !== "all" && op.verificationStatus !== filterTab) {
+      return false;
+    }
     if (searchQuery.trim() !== "") {
       const q = searchQuery.toLowerCase();
       const matchName = op.profile.operator_name?.toLowerCase().includes(q) || false;
@@ -172,11 +202,23 @@ export default function AdminVerificationDashboard() {
     return true;
   });
 
+  const openTripsCount = trips.filter((t) => {
+    const s = String(t.status || "open").toLowerCase();
+    return s === "open" || s === "bidding";
+  }).length;
+  const activeBookings = bookings.filter((b) => b.journey_status !== "Cancelled");
+  const totalGmvInr = activeBookings.reduce((sum, b) => sum + Number(b.total_amount || 0), 0);
+  const expiringDocsCount = operators.reduce(
+    (sum, op) => sum + (op.documents || []).filter((d) => isDocExpiringSoon(d.expiry_date)).length,
+    0
+  );
+
   const counts = {
     total: operators.length,
     pending: operators.filter((o) => o.verificationStatus === "pending").length,
     verified: operators.filter((o) => o.verificationStatus === "verified").length,
     rejected: operators.filter((o) => o.verificationStatus === "rejected").length,
+    expiring: operators.filter((o) => operatorNeedsAction(o)).length,
   };
 
   const PRESET_REJECTION_REASONS = [
@@ -188,7 +230,7 @@ export default function AdminVerificationDashboard() {
   ];
 
   return (
-    <div className="max-w-4xl mx-auto px-3 sm:px-6 py-6 pb-24 space-y-6">
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-6 pb-24 space-y-6">
       {/* Platform Security Banner */}
       <div className="bg-[#172B2A] text-white rounded-2xl p-4 sm:p-5 shadow-sm border border-emerald-950 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -247,6 +289,62 @@ export default function AdminVerificationDashboard() {
           <span>{actionNotice}</span>
         </div>
       )}
+
+      {/* Live Marketplace KPI Overview Strip */}
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div className="p-3.5 rounded-2xl bg-white border border-[#E5EAF0] shadow-xs">
+          <div className="flex items-center justify-between text-[#718096]">
+            <span className="text-[10px] font-semibold uppercase tracking-wider">Open Trips</span>
+            <Route className="w-3.5 h-3.5 text-[#075E54]" />
+          </div>
+          <p className="text-xl font-black text-[#172B2A] mt-1">{openTripsCount}</p>
+          <p className="text-[10px] text-[#718096]">{trips.length} total requests</p>
+        </div>
+
+        <div className="p-3.5 rounded-2xl bg-white border border-[#E5EAF0] shadow-xs">
+          <div className="flex items-center justify-between text-[#718096]">
+            <span className="text-[10px] font-semibold uppercase tracking-wider">Active Bookings</span>
+            <CalendarCheck className="w-3.5 h-3.5 text-[#075E54]" />
+          </div>
+          <p className="text-xl font-black text-[#172B2A] mt-1">{activeBookings.length}</p>
+          <p className="text-[10px] text-[#718096]">{bookings.length} total records</p>
+        </div>
+
+        <div className="p-3.5 rounded-2xl bg-[#F0FAF6] border border-[#075E54]/20 shadow-xs">
+          <div className="flex items-center justify-between text-[#075E54]">
+            <span className="text-[10px] font-semibold uppercase tracking-wider">Total GMV</span>
+            <IndianRupee className="w-3.5 h-3.5" />
+          </div>
+          <p className="text-xl font-black text-[#075E54] mt-1">
+            ₹{totalGmvInr.toLocaleString("en-IN")}
+          </p>
+          <p className="text-[10px] text-[#075E54]/80">Active bookings sum</p>
+        </div>
+
+        <div
+          onClick={() => setFilterTab("verified")}
+          className="p-3.5 rounded-2xl bg-white border border-[#E5EAF0] hover:border-emerald-300 shadow-xs cursor-pointer transition-colors"
+        >
+          <div className="flex items-center justify-between text-emerald-700">
+            <span className="text-[10px] font-semibold uppercase tracking-wider">Verified Fleets</span>
+            <CheckCircle2 className="w-3.5 h-3.5" />
+          </div>
+          <p className="text-xl font-black text-emerald-900 mt-1">{counts.verified}</p>
+          <p className="text-[10px] text-[#718096]">of {counts.total} operators</p>
+        </div>
+
+        <div
+          onClick={() => setFilterTab("expiring")}
+          className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 hover:border-amber-300 shadow-xs cursor-pointer transition-colors col-span-2 md:col-span-1"
+        >
+          <div className="flex items-center justify-between text-amber-800">
+            <span className="text-[10px] font-semibold uppercase tracking-wider">Expiring Docs</span>
+            <AlertTriangle className="w-3.5 h-3.5" />
+          </div>
+          <p className="text-xl font-black text-amber-900 mt-1">{expiringDocsCount}</p>
+          <p className="text-[10px] text-amber-800/80">≤30d or expired</p>
+        </div>
+      </div>
 
       {/* KPI Stat Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -318,7 +416,7 @@ export default function AdminVerificationDashboard() {
       {/* Filter Tabs & Search Bar */}
       <div className="bg-white p-3 rounded-2xl border border-[#E5EAF0] shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
-          {(["pending", "verified", "rejected", "all"] as const).map((tab) => (
+          {(["pending", "expiring", "verified", "rejected", "all"] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setFilterTab(tab)}
@@ -328,7 +426,11 @@ export default function AdminVerificationDashboard() {
                   : "bg-[#F7F8FA] text-[#718096] hover:text-[#172B2A]"
               }`}
             >
-              {tab === "all" ? "All Operators" : tab}
+              {tab === "all"
+                ? "All Operators"
+                : tab === "expiring"
+                ? "Expiring / Action Needed"
+                : tab}
               <span className="ml-1.5 text-[10px] opacity-80">
                 ({tab === "all" ? counts.total : counts[tab]})
               </span>
