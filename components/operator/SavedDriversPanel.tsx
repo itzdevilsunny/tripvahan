@@ -1,12 +1,25 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { UserCheck, Plus, Trash2, Phone, AlertTriangle, CheckCircle2 } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  UserCheck,
+  Plus,
+  Trash2,
+  Phone,
+  AlertTriangle,
+  CheckCircle2,
+  Pencil,
+  Upload,
+  RefreshCw,
+} from "lucide-react";
 import {
   SavedDriver,
-  loadSavedDrivers,
-  saveDriver,
-  deleteDriver,
+  fetchPartnerDrivers,
+  createPartnerDriver,
+  updatePartnerDriver,
+  deletePartnerDriver,
+  loadLegacyLocalDrivers,
+  clearLegacyLocalDrivers,
   getDlExpiryStatus,
 } from "@/lib/driverRoster";
 import { useToast } from "@/components/common/ToastProvider";
@@ -18,39 +31,141 @@ interface SavedDriversPanelProps {
 export default function SavedDriversPanel({ operatorId }: SavedDriversPanelProps) {
   const { showToast } = useToast();
   const [drivers, setDrivers] = useState<SavedDriver[]>([]);
-  const [showAdd, setShowAdd] = useState(false);
+  const [legacyDrivers, setLegacyDrivers] = useState<SavedDriver[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [licenseNo, setLicenseNo] = useState("");
   const [licenseExpiry, setLicenseExpiry] = useState("");
 
-  useEffect(() => {
-    setDrivers(loadSavedDrivers(operatorId));
-  }, [operatorId]);
-
-  const handleAdd = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim() || !phone.trim() || !licenseNo.trim()) {
-      showToast("Name, phone, and DL number are required.", "error");
+  const loadFromServer = useCallback(async () => {
+    if (!operatorId) {
+      setDrivers([]);
+      setErrorMsg(null);
       return;
     }
-    const next = saveDriver(
-      { name, phone, license_no: licenseNo, license_expiry: licenseExpiry },
-      operatorId
-    );
-    setDrivers(next);
+    setLoading(true);
+    setErrorMsg(null);
+    const res = await fetchPartnerDrivers();
+    if (res.error) {
+      setErrorMsg(res.error);
+      setDrivers([]);
+    } else {
+      setDrivers(res.drivers);
+    }
+    setLoading(false);
+  }, [operatorId]);
+
+  useEffect(() => {
+    loadFromServer();
+    setLegacyDrivers(loadLegacyLocalDrivers(operatorId));
+  }, [loadFromServer, operatorId]);
+
+  const resetForm = () => {
+    setEditingId(null);
     setName("");
     setPhone("");
     setLicenseNo("");
     setLicenseExpiry("");
-    setShowAdd(false);
-    showToast("Driver saved to your roster for one-click trip sheets.", "success");
+    setShowForm(false);
   };
 
-  const handleDelete = (id: string) => {
-    const next = deleteDriver(id, operatorId);
-    setDrivers(next);
-    showToast("Driver removed from roster.", "info");
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!operatorId) {
+      showToast("Please sign in as a Fleet Partner to save drivers.", "info");
+      return;
+    }
+    setSaving(true);
+    try {
+      if (editingId) {
+        const updated = await updatePartnerDriver({
+          id: editingId,
+          name,
+          phone,
+          license_no: licenseNo,
+          license_expiry: licenseExpiry,
+        });
+        setDrivers((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+        showToast("Driver updated in Supabase roster.", "success");
+      } else {
+        const created = await createPartnerDriver({
+          name,
+          phone,
+          license_no: licenseNo,
+          license_expiry: licenseExpiry,
+        });
+        setDrivers((prev) => [created, ...prev]);
+        showToast("Driver saved to Supabase roster.", "success");
+      }
+      resetForm();
+    } catch (err: any) {
+      showToast(err?.message || "Failed to save driver.", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleEdit = (d: SavedDriver) => {
+    setEditingId(d.id);
+    setName(d.name);
+    setPhone(d.phone);
+    setLicenseNo(d.license_no);
+    setLicenseExpiry(d.license_expiry || "");
+    setShowForm(true);
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deletePartnerDriver(id);
+      setDrivers((prev) => prev.filter((d) => d.id !== id));
+      showToast("Driver removed from Supabase roster.", "info");
+    } catch (err: any) {
+      showToast(err?.message || "Failed to remove driver.", "error");
+    }
+  };
+
+  const handleImportLegacy = async () => {
+    if (!operatorId || legacyDrivers.length === 0) return;
+    setImporting(true);
+    let importedCount = 0;
+    let skippedCount = 0;
+    try {
+      for (const d of legacyDrivers) {
+        try {
+          await createPartnerDriver({
+            name: d.name,
+            phone: d.phone,
+            license_no: d.license_no,
+            license_expiry: d.license_expiry || "",
+          });
+          importedCount++;
+        } catch {
+          skippedCount++;
+        }
+      }
+      if (importedCount > 0) {
+        clearLegacyLocalDrivers(operatorId);
+        setLegacyDrivers([]);
+        await loadFromServer();
+        showToast(
+          `Imported ${importedCount} driver${importedCount > 1 ? "s" : ""} to Supabase${
+            skippedCount > 0 ? ` (${skippedCount} skipped)` : ""
+          }.`,
+          "success"
+        );
+      } else {
+        showToast("Could not import local drivers — check migration status or duplicate DL numbers.", "error");
+      }
+    } finally {
+      setImporting(false);
+    }
   };
 
   return (
@@ -63,22 +178,67 @@ export default function SavedDriversPanel({ operatorId }: SavedDriversPanelProps
           <div>
             <h3 className="font-bold text-[#172B2A] text-sm">Saved Driver Roster</h3>
             <p className="text-[11px] text-[#718096]">
-              Store verified drivers locally for quick autofill inside Trip Sheets (with DL expiry checks).
+              Synced to Supabase PostgreSQL — access drivers and DL expiry status from any device.
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowAdd((v) => !v)}
-          className="px-3 py-1.5 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>{showAdd ? "Cancel" : "Add Driver"}</span>
-        </button>
+
+        <div className="flex items-center gap-2">
+          {operatorId && (
+            <button
+              type="button"
+              onClick={loadFromServer}
+              disabled={loading}
+              aria-label="Refresh driver roster"
+              className="p-1.5 rounded-xl border border-[#E5EAF0] hover:bg-[#F7F8FA] text-[#475569] cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (showForm) resetForm();
+              else setShowForm(true);
+            }}
+            disabled={!operatorId}
+            className="px-3 py-1.5 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>{showForm ? "Cancel" : "Add Driver"}</span>
+          </button>
+        </div>
       </div>
 
-      {showAdd && (
-        <form onSubmit={handleAdd} className="p-3.5 rounded-xl bg-[#F7F8FA] border border-[#E5EAF0] space-y-2.5">
+      {/* Legacy localStorage import banner (only shown when found) */}
+      {operatorId && legacyDrivers.length > 0 && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-amber-900">
+            <Upload className="w-4 h-4 shrink-0" />
+            <span>
+              Found <strong>{legacyDrivers.length}</strong> driver{legacyDrivers.length > 1 ? "s" : ""} saved locally on this device before cloud sync.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleImportLegacy}
+            disabled={importing}
+            className="px-3 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+          >
+            {importing ? "Importing..." : "Import from this device"}
+          </button>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {showForm && (
+        <form onSubmit={handleSubmit} className="p-3.5 rounded-xl bg-[#F7F8FA] border border-[#E5EAF0] space-y-2.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <input
               type="text"
@@ -104,30 +264,44 @@ export default function SavedDriversPanel({ operatorId }: SavedDriversPanelProps
               placeholder="DL Number (e.g. DL01-2020-...)"
               className="px-3 py-2 rounded-xl border border-[#E5EAF0] bg-white text-xs uppercase focus:outline-none focus:border-[#075E54]"
             />
-            <div>
-              <input
-                type="date"
-                value={licenseExpiry}
-                onChange={(e) => setLicenseExpiry(e.target.value)}
-                aria-label="Driving licence expiry date"
-                className="w-full px-3 py-2 rounded-xl border border-[#E5EAF0] bg-white text-xs focus:outline-none focus:border-[#075E54]"
-              />
-            </div>
+            <input
+              type="date"
+              value={licenseExpiry}
+              onChange={(e) => setLicenseExpiry(e.target.value)}
+              aria-label="Driving licence expiry date"
+              className="w-full px-3 py-2 rounded-xl border border-[#E5EAF0] bg-white text-xs focus:outline-none focus:border-[#075E54]"
+            />
           </div>
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={resetForm}
+              className="px-3 py-2 rounded-xl border border-[#E5EAF0] bg-white text-xs font-semibold text-[#475569] cursor-pointer"
+            >
+              Cancel
+            </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white text-xs font-semibold cursor-pointer"
+              disabled={saving}
+              className="px-4 py-2 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
             >
-              Save Driver
+              {saving ? "Saving..." : editingId ? "Update Driver" : "Save Driver"}
             </button>
           </div>
         </form>
       )}
 
-      {drivers.length === 0 ? (
+      {!operatorId ? (
         <div className="p-4 rounded-xl bg-[#F7F8FA] border border-dashed border-[#CBD5E1] text-center text-xs text-[#718096]">
-          No saved drivers yet. Add your regular drivers to autofill trip sheets in one click.
+          Sign in as a Fleet Partner to manage your Supabase-synced driver roster.
+        </div>
+      ) : loading ? (
+        <div className="p-4 rounded-xl bg-[#F7F8FA] text-center text-xs text-[#718096]">
+          Loading saved drivers from Supabase...
+        </div>
+      ) : drivers.length === 0 && !errorMsg ? (
+        <div className="p-4 rounded-xl bg-[#F7F8FA] border border-dashed border-[#CBD5E1] text-center text-xs text-[#718096]">
+          No saved drivers yet. Add your regular drivers to autofill trip sheets from any device.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -164,14 +338,24 @@ export default function SavedDriversPanel({ operatorId }: SavedDriversPanelProps
                     {expiry.label}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(d.id)}
-                  aria-label={`Remove ${d.name}`}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer shrink-0"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(d)}
+                    aria-label={`Edit ${d.name}`}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-[#075E54] hover:bg-[#DDF7ED]/50 cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(d.id)}
+                    aria-label={`Remove ${d.name}`}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             );
           })}

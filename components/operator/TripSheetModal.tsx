@@ -16,7 +16,7 @@ import { Booking, TripSheet } from "@/lib/types";
 import { supabase } from "@/lib/supabase";
 import { useToast } from "@/components/common/ToastProvider";
 import { PARTNER_RATE_CARDS, inferVehicleTier } from "@/lib/routeUtils";
-import { loadSavedDrivers, getDlExpiryStatus, SavedDriver } from "@/lib/driverRoster";
+import { fetchPartnerDrivers, getDlExpiryStatus, SavedDriver } from "@/lib/driverRoster";
 import { useAuth } from "@/lib/authContext";
 
 interface Props {
@@ -52,7 +52,16 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
   const [extraKmRateInput, setExtraKmRateInput] = useState<string>(String(defaultExtraRate));
 
   useEffect(() => {
-    setSavedDrivers(loadSavedDrivers(user?.id));
+    let active = true;
+    async function loadRoster() {
+      if (!user?.id) return;
+      const res = await fetchPartnerDrivers();
+      if (active && !res.error) setSavedDrivers(res.drivers);
+    }
+    loadRoster();
+    return () => {
+      active = false;
+    };
   }, [user?.id]);
 
   useEffect(() => {
