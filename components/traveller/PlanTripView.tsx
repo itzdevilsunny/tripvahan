@@ -40,6 +40,7 @@ import AuthModal from "@/components/common/AuthModal";
 import GroupShareBar from "@/components/common/GroupShareBar";
 import GroupFareSplitCard from "@/components/common/GroupFareSplitCard";
 import DayWiseSlabCard from "./DayWiseSlabCard";
+import TripProposalModal from "./TripProposalModal";
 import { buildPlanShareText } from "@/lib/shareItinerary";
 import {
   SHOWCASE_EVENT,
@@ -84,6 +85,7 @@ export default function PlanTripView({
   const { user, profile } = useAuth();
   const { showToast } = useToast();
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showProposalModal, setShowProposalModal] = useState(false);
   const [showcaseMode, setShowcaseMode] = useState(false);
 
   useEffect(() => {
@@ -1275,6 +1277,16 @@ export default function PlanTripView({
         </button>
 
         {origin.trim() && destination.trim() && (
+          <button
+            type="button"
+            onClick={() => setShowProposalModal(true)}
+            className="w-full py-2.5 px-4 bg-[#F7F8FA] hover:bg-[#DDF7ED] text-[#075E54] border border-[#075E54]/20 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <span>Print Trip Proposal / Brochure (PDF)</span>
+          </button>
+        )}
+
+        {origin.trim() && destination.trim() && (
           <GroupShareBar
             title="Share Itinerary with Group"
             subtitle="Send route, dates, group size & fare estimate via WhatsApp or clipboard."
@@ -1314,6 +1326,35 @@ export default function PlanTripView({
 
       {/* Auth Modal for unauthenticated trip publication */}
       <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
+
+      {/* Printable Group Trip Proposal / Brochure */}
+      <TripProposalModal
+        isOpen={showProposalModal}
+        onClose={() => setShowProposalModal(false)}
+        origin={origin}
+        destination={destination}
+        stops={stops}
+        circuitType={circuitType}
+        startDate={startDate}
+        endDate={endDate}
+        duration={duration}
+        pickupTime={pickupTime}
+        pickupAddress={pickupAddress}
+        totalPax={totalPax}
+        adults={adults}
+        childrenCount={children}
+        seniors={seniors}
+        luggageBags={totalBags}
+        matchedVehicle={matchedVehicle}
+        distanceKm={distanceKm}
+        days={Math.max(1, parseInt((duration.match(/(\d+)\s*[dD]/) || [])[1] || "1", 10))}
+        ratePerKm={partnerEstimate.rateCard.ratePerKm}
+        minKmPerDay={partnerEstimate.rateCard.minKmPerDay}
+        estimatedTotal={partnerEstimate.total}
+        rangeMin={partnerEstimate.rangeMin}
+        rangeMax={partnerEstimate.rangeMax}
+        amenities={amenities}
+      />
 
       {/* Tripvahan Assistant Modal */}
       <AiTripPlannerModal
