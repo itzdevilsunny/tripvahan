@@ -25,6 +25,7 @@ import { dataService } from "@/lib/dataService";
 import { getVehicleImage } from "@/lib/mediaAssets";
 import QuoteComparisonModal from "./QuoteComparisonModal";
 import GroupShareBar from "@/components/common/GroupShareBar";
+import GroupFareSplitCard from "@/components/common/GroupFareSplitCard";
 import { buildOffersShareText } from "@/lib/shareItinerary";
 import {
   SHOWCASE_EVENT,
@@ -589,6 +590,21 @@ export default function CabOffersView({
             </table>
           </div>
         </div>
+      )}
+
+      {/* Group Fare Split Calculator (uses lowest live quote or active estimate) */}
+      {(lowestFare > 0 || tripRequest.target_budget > 0) && (
+        <GroupFareSplitCard
+          title={tripRequest.circuit_title}
+          totalAmountInr={lowestFare > 0 ? lowestFare : tripRequest.target_budget}
+          defaultTravellersCount={paxCount}
+          defaultHalfWeightCount={tripRequest.children_count || 0}
+          label={
+            lowestFare > 0
+              ? "Group Fare Split (Lowest Active Offer)"
+              : "Group Fare Split (Estimated Fare)"
+          }
+        />
       )}
 
       {/* Trust & Guarantee Disclaimer */}

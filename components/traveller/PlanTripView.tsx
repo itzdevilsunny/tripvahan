@@ -38,6 +38,8 @@ import { useToast } from "@/components/common/ToastProvider";
 import { SavedTripDraft, saveTripDraft } from "@/lib/tripDrafts";
 import AuthModal from "@/components/common/AuthModal";
 import GroupShareBar from "@/components/common/GroupShareBar";
+import GroupFareSplitCard from "@/components/common/GroupFareSplitCard";
+import DayWiseSlabCard from "./DayWiseSlabCard";
 import { buildPlanShareText } from "@/lib/shareItinerary";
 import {
   SHOWCASE_EVENT,
@@ -1217,6 +1219,26 @@ export default function PlanTripView({
             >
               Enable Demo Mode
             </button>
+          </div>
+        )}
+
+        {origin.trim() && destination.trim() && distanceKm > 0 && (
+          <div className="space-y-4">
+            <DayWiseSlabCard
+              oneWayDistanceKm={distanceKm}
+              days={Math.max(1, parseInt((duration.match(/(\d+)\s*[dD]/) || [])[1] || "1", 10))}
+              ratePerKm={partnerEstimate.rateCard.ratePerKm}
+              minKmPerDay={partnerEstimate.rateCard.minKmPerDay}
+              isRoundTrip={!circuitType.toLowerCase().includes("one-way")}
+              vehicleLabel={partnerEstimate.rateCard.shortLabel}
+            />
+            <GroupFareSplitCard
+              title={`${origin} → ${destination}`}
+              totalAmountInr={partnerEstimate.total}
+              defaultTravellersCount={totalPax}
+              defaultHalfWeightCount={children}
+              label="Group Fare Split Calculator (Estimated)"
+            />
           </div>
         )}
 

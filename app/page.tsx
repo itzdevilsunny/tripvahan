@@ -18,7 +18,6 @@ import { useAuth } from "@/lib/authContext";
 import { SavedTripDraft, deleteTripDraft } from "@/lib/tripDrafts";
 import AuthModal from "@/components/common/AuthModal";
 import DraggableAiButton from "@/components/common/DraggableAiButton";
-import ShowcaseBar from "@/components/common/ShowcaseBar";
 import AiTripPlannerModal, { TransferredAiPlan } from "@/components/traveller/AiTripPlannerModal";
 import { CheckCircle2 } from "lucide-react";
 
@@ -304,9 +303,6 @@ export default function Home() {
         onSubmitDraft={handleSubmitDraft}
         unreadCount={0}
       />
-
-      {/* Explicit Demo Showcase Bar (hidden unless Showcase Mode is toggled ON) */}
-      <ShowcaseBar currentRole={role} onRoleChange={handleRoleChange} />
 
       {/* Floating Action Toast */}
       {toastMessage && (
