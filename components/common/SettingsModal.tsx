@@ -130,9 +130,54 @@ export default function SettingsModal({
     setGstin(existingGst?.gstin || "");
     setGstAddress(existingGst?.billingAddress || "");
 
+    // Hydrate latest profile DP & saved address from Supabase across devices
+    let active = true;
+    if (user?.id && isSupabaseConfigured) {
+      (async () => {
+        try {
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          if (!session?.access_token) return;
+          const res = await fetch("/api/profile", {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+            cache: "no-store",
+          });
+          if (!res.ok || !active) return;
+          const json = await res.json();
+          const row = json?.profile;
+          if (!row) return;
+          const cloudPatch: Record<string, any> = {};
+          if (typeof row.avatar_data_url === "string" && row.avatar_data_url) {
+            setAvatarDataUrl(row.avatar_data_url);
+            cloudPatch.avatarDataUrl = row.avatar_data_url;
+          }
+          if (typeof row.phone === "string" && row.phone) {
+            setContactPhone(row.phone);
+            cloudPatch.phone = row.phone;
+          }
+          if (typeof row.saved_address === "string" && row.saved_address) {
+            setSavedAddress(row.saved_address);
+            cloudPatch.savedAddress = row.saved_address;
+          }
+          if (typeof row.saved_lat === "number" && typeof row.saved_lng === "number") {
+            setCoords({ lat: row.saved_lat, lng: row.saved_lng });
+            cloudPatch.latitude = row.saved_lat;
+            cloudPatch.longitude = row.saved_lng;
+          }
+          if (Object.keys(cloudPatch).length > 0) {
+            saveUserProfileExtras(user.id, cloudPatch);
+          }
+        } catch {
+          // Keep existing device cache cleanly on network failure
+        }
+      })();
+    }
+
     const refreshDrafts = () => setSavedDrafts(loadSavedDrafts());
     window.addEventListener("tripvahan:drafts-updated", refreshDrafts);
     return () => {
+      active = false;
       window.removeEventListener("tripvahan:drafts-updated", refreshDrafts);
     };
   }, [isOpen, user?.id, profile?.phone]);
@@ -163,6 +208,27 @@ export default function SettingsModal({
     longitude: coords.lng,
   });
 
+  const syncProfileToCloud = async (payload: Record<string, unknown>): Promise<boolean> => {
+    if (!user?.id || !isSupabaseConfigured) return false;
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.access_token) return false;
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  };
+
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !user?.id) return;
@@ -175,22 +241,24 @@ export default function SettingsModal({
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       const dataUrl = typeof reader.result === "string" ? reader.result : "";
       if (!dataUrl) return;
       setAvatarDataUrl(dataUrl);
       saveUserProfileExtras(user.id, { avatarDataUrl: dataUrl });
-      setProfileMsg("Profile photo updated!");
-      showToast("Profile photo updated", "success");
+      const synced = await syncProfileToCloud({ avatar_data_url: dataUrl });
+      setProfileMsg(synced ? "Profile photo synced to your account!" : "Profile photo updated on this device.");
+      showToast(synced ? "Profile photo synced" : "Profile photo updated", "success");
     };
     reader.readAsDataURL(file);
   };
 
-  const handleRemoveAvatar = () => {
+  const handleRemoveAvatar = async () => {
     if (!user?.id) return;
     setAvatarDataUrl("");
     saveUserProfileExtras(user.id, { avatarDataUrl: "" });
-    setProfileMsg("Profile photo removed.");
+    const synced = await syncProfileToCloud({ avatar_data_url: null });
+    setProfileMsg(synced ? "Profile photo removed from your account." : "Profile photo removed.");
   };
 
   const handleUseLiveLocation = () => {
@@ -268,11 +336,21 @@ export default function SettingsModal({
         longitude: coords.lng,
       });
 
-      if (isSupabaseConfigured && cleanPhone) {
-        await supabase.from("profiles").update({ phone: cleanPhone }).eq("id", user.id);
-        await refreshProfile();
+      if (isSupabaseConfigured) {
+        const synced = await syncProfileToCloud({
+          phone: cleanPhone || null,
+          saved_address: cleanAddr || null,
+          saved_lat: coords.lat,
+          saved_lng: coords.lng,
+        });
+        if (synced) {
+          await refreshProfile();
+          setProfileMsg("Profile synced to your account!");
+          showToast("Profile synced across devices", "success");
+          return;
+        }
       }
-      setProfileMsg("Profile details saved!");
+      setProfileMsg("Profile details saved on this device.");
       showToast("Profile updated", "success");
     } catch {
       setProfileMsg("Saved locally on this device.");
