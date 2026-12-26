@@ -36,6 +36,7 @@ import {
 import BookingVoucherModal from "./BookingVoucherModal";
 import BookingPaymentModal from "./BookingPaymentModal";
 import BookingReviewModal from "./BookingReviewModal";
+import ReportIssueModal from "./ReportIssueModal";
 import SafetySosCard from "./SafetySosCard";
 
 interface BookingsViewProps {
@@ -54,6 +55,7 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
   const [selectedVoucherBooking, setSelectedVoucherBooking] = useState<Booking | null>(null);
   const [selectedPaymentBooking, setSelectedPaymentBooking] = useState<Booking | null>(null);
   const [selectedReviewBooking, setSelectedReviewBooking] = useState<Booking | null>(null);
+  const [reportingBooking, setReportingBooking] = useState<Booking | null>(null);
   const [offlineVouchers, setOfflineVouchers] = useState<OfflineVoucherRecord[]>([]);
 
   useEffect(() => {
@@ -414,6 +416,17 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
                     {!isCancelled && (
                       <button
                         type="button"
+                        onClick={() => setReportingBooking(b)}
+                        className="text-xs font-medium text-amber-700 hover:text-amber-800 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <AlertTriangle className="w-3 h-3" />
+                        <span>Report Issue</span>
+                      </button>
+                    )}
+
+                    {!isCancelled && (
+                      <button
+                        type="button"
                         onClick={() => setCancellingBookingId(b.id)}
                         className="text-xs font-medium text-red-600 hover:text-red-700 hover:underline cursor-pointer"
                       >
@@ -522,6 +535,18 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
           booking={selectedReviewBooking}
           onClose={() => setSelectedReviewBooking(null)}
           onSubmitted={loadBookings}
+        />
+      )}
+
+      {/* Report Issue / Dispute Modal */}
+      {reportingBooking && (
+        <ReportIssueModal
+          booking={reportingBooking}
+          onClose={() => setReportingBooking(null)}
+          onSubmitted={() => {
+            setToastMessage("Issue submitted to Tripvahan Admin Desk.");
+            setTimeout(() => setToastMessage(null), 4000);
+          }}
         />
       )}
     </div>
