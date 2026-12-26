@@ -1153,23 +1153,34 @@ export default function PlanTripView({
       {/* Primary Action Button matching Column 4 mockup */}
       <div className="space-y-2 pt-2">
         {origin.trim() && destination.trim() && distanceKm > 0 && (
-          <div className="space-y-4">
-            <DayWiseSlabCard
-              oneWayDistanceKm={distanceKm}
-              days={Math.max(1, parseInt((duration.match(/(\d+)\s*[dD]/) || [])[1] || "1", 10))}
-              ratePerKm={partnerEstimate.rateCard.ratePerKm}
-              minKmPerDay={partnerEstimate.rateCard.minKmPerDay}
-              isRoundTrip={!circuitType.toLowerCase().includes("one-way")}
-              vehicleLabel={partnerEstimate.rateCard.shortLabel}
-            />
-            <GroupFareSplitCard
-              title={`${origin} → ${destination}`}
-              totalAmountInr={partnerEstimate.total}
-              defaultTravellersCount={totalPax}
-              defaultHalfWeightCount={children}
-              label="Group Fare Split Calculator (Estimated)"
-            />
-          </div>
+          <details className="group rounded-2xl border border-[#E5EAF0] bg-white overflow-hidden">
+            <summary className="px-4 py-3 text-xs font-semibold text-[#172B2A] hover:bg-[#F7F8FA] cursor-pointer list-none flex items-center justify-between gap-2 select-none">
+              <span>Optional: Fare Split &amp; 250 km/day Details</span>
+              <span className="text-[11px] font-medium text-[#075E54] group-open:hidden">
+                Show
+              </span>
+              <span className="text-[11px] font-medium text-[#718096] hidden group-open:inline">
+                Hide
+              </span>
+            </summary>
+            <div className="p-3 pt-0 space-y-4 border-t border-[#E5EAF0]">
+              <DayWiseSlabCard
+                oneWayDistanceKm={distanceKm}
+                days={Math.max(1, parseInt((duration.match(/(\d+)\s*[dD]/) || [])[1] || "1", 10))}
+                ratePerKm={partnerEstimate.rateCard.ratePerKm}
+                minKmPerDay={partnerEstimate.rateCard.minKmPerDay}
+                isRoundTrip={!circuitType.toLowerCase().includes("one-way")}
+                vehicleLabel={partnerEstimate.rateCard.shortLabel}
+              />
+              <GroupFareSplitCard
+                title={`${origin} → ${destination}`}
+                totalAmountInr={partnerEstimate.total}
+                defaultTravellersCount={totalPax}
+                defaultHalfWeightCount={children}
+                label="Group Fare Split Calculator (Estimated)"
+              />
+            </div>
+          </details>
         )}
 
         <button
@@ -1184,7 +1195,7 @@ export default function PlanTripView({
             <span>Sign In to Publish Trip Request →</span>
           ) : (
             <>
-              <span>Submit Quote →</span>
+              <span>Publish Trip &amp; Get Quotes →</span>
             </>
           )}
         </button>
