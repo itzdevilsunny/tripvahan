@@ -40,6 +40,7 @@ import BookingPaymentModal from "./BookingPaymentModal";
 import BookingReviewModal from "./BookingReviewModal";
 import ReportIssueModal from "./ReportIssueModal";
 import SafetySosCard from "./SafetySosCard";
+import BookingStatusStepper from "./BookingStatusStepper";
 import BookingStatementBar from "./BookingStatementBar";
 
 interface BookingsViewProps {
@@ -401,6 +402,9 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
                     )}
                   </div>
                 </div>
+
+                {/* #7 Live Trip Status Stepper + #9 Dept/Purpose Tag */}
+                {!isCancelled && <BookingStatusStepper booking={b} />}
 
                 {/* Family & Women Safety / SOS Card (active journeys only) */}
                 {!isCancelled && <SafetySosCard booking={b} />}

@@ -44,6 +44,7 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
   // Start / End OTP forms
   const [startOtp, setStartOtp] = useState("");
   const [odoStart, setOdoStart] = useState("");
+  const [pickupPhoto, setPickupPhoto] = useState<string>("");
   const [endOtp, setEndOtp] = useState("");
   const [odoEnd, setOdoEnd] = useState("");
   const [tripNotes, setTripNotes] = useState("");
@@ -435,6 +436,40 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                         className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-emerald-300 bg-white focus:outline-none focus:border-[#075E54]"
                       />
                     </div>
+                  </div>
+                  {/* #4 Pickup Condition Photo Check-In */}
+                  <div className="flex items-center justify-between gap-2 text-[11px] bg-white rounded-xl border border-emerald-200 px-3 py-2">
+                    <label className="font-medium text-[#075E54] cursor-pointer hover:underline">
+                      {pickupPhoto
+                        ? hi
+                          ? "पिकअप फोटो संलग्न है (बदलें)"
+                          : "Cab condition photo attached (change)"
+                        : hi
+                        ? "+ पिकअप से पहले गाड़ी की फोटो जोड़ें (वैकल्पिक)"
+                        : "+ Attach cab condition photo (optional)"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (!f || f.size > 400 * 1024) return;
+                          const r = new FileReader();
+                          r.onload = () => {
+                            if (typeof r.result === "string") setPickupPhoto(r.result);
+                          };
+                          r.readAsDataURL(f);
+                        }}
+                      />
+                    </label>
+                    {pickupPhoto && (
+                      <img
+                        src={pickupPhoto}
+                        alt="Cab check-in"
+                        className="w-8 h-8 rounded-lg object-cover border border-emerald-300 shrink-0"
+                      />
+                    )}
                   </div>
                   <button
                     type="submit"

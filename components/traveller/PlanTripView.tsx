@@ -41,6 +41,7 @@ import AuthModal from "@/components/common/AuthModal";
 import GroupShareBar from "@/components/common/GroupShareBar";
 import GroupFareSplitCard from "@/components/common/GroupFareSplitCard";
 import DayWiseSlabCard from "./DayWiseSlabCard";
+import ConvoyAndCorridorPanel from "./ConvoyAndCorridorPanel";
 import TripProposalModal from "./TripProposalModal";
 import { buildPlanShareText } from "@/lib/shareItinerary";
 import AiTripPlannerModal, {
@@ -1132,6 +1133,18 @@ export default function PlanTripView({
           })}
         </div>
       </div>
+
+      {/* #1 Convoy Planner, #6 Highway Stops & #8 Peak Demand Badge */}
+      {origin.trim() && destination.trim() && (
+        <ConvoyAndCorridorPanel
+          origin={origin}
+          destination={destination}
+          stops={stops}
+          startDate={startDate}
+          paxCount={totalPax}
+          luggageBags={totalBags}
+        />
+      )}
 
       {/* Operator Standard Guarantee */}
       <div className="bg-[#F7F8FA] rounded-2xl p-4 border border-[#E5EAF0] space-y-1.5">

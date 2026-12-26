@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import EmptyLegDealsPanel from "./EmptyLegDealsPanel";
 import {
   Compass,
   ArrowRight,
@@ -544,6 +545,20 @@ export default function ExploreView({ onSelectCircuit, onOpenAiPlanner }: Explor
           </button>
         </div>
       </section>
+
+      {/* #3 One-Way Return / Empty-Leg Corridors */}
+      <EmptyLegDealsPanel
+        onSelectOneWay={(origin, destination, distanceKm) =>
+          onSelectCircuit({
+            origin,
+            destination,
+            distanceKm,
+            duration: "1 Day",
+            title: `${origin} → ${destination} (One-Way Return)`,
+            budget: 0,
+          })
+        }
+      />
     </div>
   );
 }

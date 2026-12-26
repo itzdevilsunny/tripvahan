@@ -33,6 +33,7 @@ import VerifiedReviewsModal from "./VerifiedReviewsModal";
 import TripChatModal from "@/components/common/TripChatModal";
 import GroupShareBar from "@/components/common/GroupShareBar";
 import GroupFareSplitCard from "@/components/common/GroupFareSplitCard";
+import OffersInsightsBar from "./OffersInsightsBar";
 import { buildOffersShareText } from "@/lib/shareItinerary";
 import {
   QUOTE_REVISIONS_EVENT,
@@ -251,6 +252,14 @@ export default function CabOffersView({
           Refresh
         </button>
       </div>
+
+      {/* #2 Trust Metrics, #5 Group Vote Poll & #10 Expiry Alert / Partner Nudge */}
+      <OffersInsightsBar
+        tripRequest={tripRequest}
+        quotations={availableQuotations}
+        shortlistedIds={shortlistedIds}
+        nowMs={nowMs}
+      />
 
       {/* Confirmed Request Summary Pill Card */}
       <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E5EAF0] shadow-xs space-y-3">
