@@ -297,7 +297,6 @@ export default function Header({
                 title={`${profile?.full_name || user.email} (Open Profile)`}
               >
                 {avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={avatarUrl}
                     alt="Profile avatar"

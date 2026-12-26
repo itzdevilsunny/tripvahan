@@ -201,22 +201,50 @@ export default function SettingsModal({
     setLocating(true);
     setProfileMsg(null);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
         const lat = Number(pos.coords.latitude.toFixed(6));
         const lng = Number(pos.coords.longitude.toFixed(6));
         setCoords({ lat, lng });
-        if (!savedAddress.trim()) {
-          setSavedAddress(`${lat}, ${lng}`);
+
+        let resolvedAddress = "";
+        try {
+          const res = await fetch(
+            `/api/reverse-geocode?lat=${encodeURIComponent(String(lat))}&lng=${encodeURIComponent(String(lng))}`,
+            { cache: "no-store" }
+          );
+          if (res.ok) {
+            const data = await res.json();
+            if (typeof data?.address === "string" && data.address.trim()) {
+              resolvedAddress = data.address.trim();
+            } else if (typeof data?.shortLabel === "string" && data.shortLabel.trim()) {
+              resolvedAddress = data.shortLabel.trim();
+            }
+          }
+        } catch {
+          // Handled cleanly below without filling raw GPS numbers
         }
-        if (user?.id) {
-          saveUserProfileExtras(user.id, {
-            latitude: lat,
-            longitude: lng,
-            savedAddress: savedAddress.trim() || `${lat}, ${lng}`,
-          });
+
+        if (resolvedAddress) {
+          setSavedAddress(resolvedAddress);
+          if (user?.id) {
+            saveUserProfileExtras(user.id, {
+              latitude: lat,
+              longitude: lng,
+              savedAddress: resolvedAddress,
+            });
+          }
+          setProfileMsg("Live address detected! Click Open in Google Maps for exact directions.");
+          showToast("Live address updated", "success");
+        } else {
+          if (user?.id) {
+            saveUserProfileExtras(user.id, {
+              latitude: lat,
+              longitude: lng,
+            });
+          }
+          setProfileMsg("Exact pin saved for Google Maps. Could not fetch street address—please type it or retry.");
         }
         setLocating(false);
-        setProfileMsg("Live location captured! You can open directions in Google Maps.");
       },
       () => {
         setLocating(false);
@@ -299,7 +327,6 @@ export default function SettingsModal({
               <div className="flex items-center gap-4">
                 <div className="relative shrink-0">
                   {avatarDataUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={avatarDataUrl}
                       alt="Your profile"
