@@ -34,6 +34,7 @@ import TripChatModal from "@/components/common/TripChatModal";
 import GroupShareBar from "@/components/common/GroupShareBar";
 import GroupFareSplitCard from "@/components/common/GroupFareSplitCard";
 import OffersInsightsBar from "./OffersInsightsBar";
+import SkeletonCards from "@/components/common/SkeletonCards";
 import { buildOffersShareText } from "@/lib/shareItinerary";
 import {
   QUOTE_REVISIONS_EVENT,
@@ -390,10 +391,7 @@ export default function CabOffersView({
 
       {/* Quotation Cards List or Honest Empty State */}
       {loading ? (
-        <div className="bg-white rounded-2xl p-8 border border-[#E5EAF0] text-center space-y-3">
-          <div className="w-8 h-8 mx-auto border-3 border-[#075E54] border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs text-[#718096] font-medium">Fetching verified quotations from marketplace...</p>
-        </div>
+        <SkeletonCards count={3} />
       ) : filteredQuotations.length === 0 ? (
         isTripConfirmed ? (
           <div className="bg-white rounded-2xl p-8 border border-[#075E54]/25 text-center space-y-3 shadow-xs">

@@ -18,6 +18,8 @@ import { useAuth } from "@/lib/authContext";
 import { SavedTripDraft, deleteTripDraft } from "@/lib/tripDrafts";
 import AuthModal from "@/components/common/AuthModal";
 import DraggableAiButton from "@/components/common/DraggableAiButton";
+import PwaInstallBanner from "@/components/common/PwaInstallBanner";
+import QuickJumpModal from "@/components/common/QuickJumpModal";
 import AiTripPlannerModal, { TransferredAiPlan } from "@/components/traveller/AiTripPlannerModal";
 import { CheckCircle2 } from "lucide-react";
 
@@ -473,6 +475,10 @@ export default function Home() {
             : undefined
         }
       />
+
+      {/* Installable PWA Prompt & Ctrl+K Quick Jump */}
+      <PwaInstallBanner />
+      <QuickJumpModal onNavigate={(tab) => setCurrentTab(tab)} />
 
       {/* Auth Modal triggered when submitting a draft while logged out */}
       <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />

@@ -42,6 +42,7 @@ import ReportIssueModal from "./ReportIssueModal";
 import SafetySosCard from "./SafetySosCard";
 import BookingStatusStepper from "./BookingStatusStepper";
 import ChauffeurProfileCard from "./ChauffeurProfileCard";
+import SkeletonCards from "@/components/common/SkeletonCards";
 import BookingStatementBar from "./BookingStatementBar";
 
 interface BookingsViewProps {
@@ -233,19 +234,32 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
       )}
 
       {loading ? (
-        <div className="bg-white rounded-2xl p-8 border border-[#E5EAF0] shadow-xs text-center space-y-2">
-          <div className="w-7 h-7 mx-auto border-3 border-[#075E54] border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs text-[#718096] font-medium">Loading your journey records...</p>
-        </div>
+        <SkeletonCards count={3} />
       ) : bookings.length === 0 ? (
-        <div className="bg-white rounded-2xl p-8 border border-[#E5EAF0] shadow-xs text-center space-y-3">
+        <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#E5EAF0] shadow-xs text-center space-y-4">
           <div className="w-12 h-12 bg-[#DDF7ED] text-[#075E54] rounded-full flex items-center justify-center mx-auto">
             <Car className="w-6 h-6" />
           </div>
-          <h3 className="font-semibold text-[#172B2A] text-sm sm:text-base">No Confirmed Bookings Yet</h3>
-          <p className="text-xs text-[#718096] max-w-xs mx-auto leading-relaxed">
-            Plan your custom trip or select an offer from your active quotes to lock in a commercial yellow-plate vehicle.
-          </p>
+          <div className="space-y-1">
+            <h3 className="font-semibold text-[#172B2A] text-sm sm:text-base">No Confirmed Bookings Yet</h3>
+            <p className="text-xs text-[#718096] max-w-sm mx-auto leading-relaxed">
+              Lock in a verified commercial yellow-plate cab in 3 quick steps:
+            </p>
+          </div>
+          <div className="grid grid-cols-3 gap-2 max-w-md mx-auto text-[11px]">
+            <div className="p-2.5 rounded-xl bg-[#F7F8FA] border border-[#E5EAF0]">
+              <span className="font-bold text-[#075E54] block">1. Plan</span>
+              <span className="text-[#718096]">Pick route &amp; dates</span>
+            </div>
+            <div className="p-2.5 rounded-xl bg-[#F7F8FA] border border-[#E5EAF0]">
+              <span className="font-bold text-[#075E54] block">2. Compare</span>
+              <span className="text-[#718096]">Review fleet quotes</span>
+            </div>
+            <div className="p-2.5 rounded-xl bg-[#F7F8FA] border border-[#E5EAF0]">
+              <span className="font-bold text-[#075E54] block">3. Lock</span>
+              <span className="text-[#718096]">20% advance &amp; OTP</span>
+            </div>
+          </div>
           <button
             type="button"
             onClick={onPlanNewTrip}

@@ -22,6 +22,7 @@ import {
 import { TripRequest } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import SkeletonCards from "@/components/common/SkeletonCards";
 import { getDestinationImage, getVehicleImage } from "@/lib/mediaAssets";
 
 interface TripRequestsMarketplaceProps {
@@ -175,10 +176,7 @@ export default function TripRequestsMarketplace({
 
       {/* Requests List or Honest Empty State */}
       {loading ? (
-        <div className="bg-white rounded-2xl p-8 border border-[#E5EAF0] text-center space-y-3">
-          <div className="w-7 h-7 mx-auto border-2 border-[#075E54] border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs text-[#718096]">Loading marketplace itineraries...</p>
-        </div>
+        <SkeletonCards count={3} />
       ) : filteredRequests.length === 0 ? (
         <div className="bg-white rounded-2xl p-8 border border-[#E5EAF0] text-center space-y-3 shadow-xs">
           <div className="w-12 h-12 mx-auto rounded-full bg-[#F7F8FA] flex items-center justify-center text-[#718096]">
