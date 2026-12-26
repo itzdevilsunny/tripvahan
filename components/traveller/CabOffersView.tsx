@@ -41,12 +41,6 @@ import {
   loadShortlistedQuoteIds,
   toggleShortlistedQuoteId,
 } from "@/lib/quoteShortlist";
-import {
-  SHOWCASE_EVENT,
-  isShowcaseModeEnabled,
-  isShowcaseQuote,
-  loadShowcaseQuotes,
-} from "@/lib/showcaseMode";
 
 interface CabOffersViewProps {
   tripRequest?: TripRequest | null;
@@ -120,17 +114,14 @@ export default function CabOffersView({
       }
       setLoading(true);
       const realQuotes = await dataService.getQuotations(tripRequest.id);
-      const demoQuotes = isShowcaseModeEnabled() ? loadShowcaseQuotes(tripRequest.id) : [];
       if (active) {
-        setQuotations([...demoQuotes, ...realQuotes]);
+        setQuotations(realQuotes);
         setLoading(false);
       }
     }
     loadQuotes();
-    window.addEventListener(SHOWCASE_EVENT, loadQuotes);
     return () => {
       active = false;
-      window.removeEventListener(SHOWCASE_EVENT, loadQuotes);
     };
   }, [tripRequest?.id]);
 
@@ -443,12 +434,8 @@ export default function CabOffersView({
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/20 pointer-events-none" />
 
-                  {/* Top-left: Verified Fleet Partner / Demo Showcase Badge */}
-                  <div
-                    className={`absolute top-3 left-3 flex items-center gap-1.5 text-white text-[11px] font-medium px-2.5 py-1 rounded-full shadow-xs ${
-                      isShowcaseQuote(quote) ? "bg-amber-600" : "bg-[#075E54]"
-                    }`}
-                  >
+                  {/* Top-left: Verified Fleet Partner Badge */}
+                  <div className="absolute top-3 left-3 flex items-center gap-1.5 bg-[#075E54] text-white text-[11px] font-medium px-2.5 py-1 rounded-full shadow-xs">
                     <ShieldCheck className="w-3.5 h-3.5 text-white" />
                     <span>{quote.badge || "Verified Fleet Partner"}</span>
                   </div>

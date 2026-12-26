@@ -31,12 +31,6 @@ import {
   loadQuoteTemplates,
   saveQuoteTemplate,
 } from "@/lib/quoteTemplates";
-import {
-  SHOWCASE_EVENT,
-  isShowcaseModeEnabled,
-  saveShowcaseQuote,
-  setShowcaseModeEnabled,
-} from "@/lib/showcaseMode";
 import AuthModal from "@/components/common/AuthModal";
 
 interface QuoteSubmitterModalProps {
@@ -53,14 +47,6 @@ export default function QuoteSubmitterModal({
   const { user, profile } = useAuth();
   const { showToast } = useToast();
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const [showcaseMode, setShowcaseMode] = useState(false);
-
-  useEffect(() => {
-    const sync = () => setShowcaseMode(isShowcaseModeEnabled());
-    sync();
-    window.addEventListener(SHOWCASE_EVENT, sync);
-    return () => window.removeEventListener(SHOWCASE_EVENT, sync);
-  }, []);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>("");
 
@@ -243,62 +229,6 @@ export default function QuoteSubmitterModal({
 
   const handleSubmit = async () => {
     setErrorMsg(null);
-    // Demo Showcase Mode: submit client-side showcase quote (ZERO server auth bypass)
-    if (showcaseMode && (!user || profile?.role !== "operator" || profile?.verified === false)) {
-      const demoVehicle = selectedVehicle || {
-        id: "demo-showcase-vehicle",
-        name: "Toyota Innova Crysta (Demo)",
-        category: "Innova Crysta",
-        registration_number: "DL-01-DEMO-2026",
-        model_year: 2025,
-        image_url:
-          "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=800&q=80",
-      };
-      const demoQuote = {
-        id: `showcase-quote-${Date.now()}`,
-        trip_request_id: tripRequest.id,
-        trip_code: tripRequest.trip_code,
-        operator_id: "demo-showcase-operator",
-        operator_name: "Tripvahan Demo Fleet",
-        operator_rating: 0,
-        reviews_count: 0,
-        vehicle_id: demoVehicle.id,
-        vehicle_name: demoVehicle.name,
-        vehicle_category: demoVehicle.category,
-        vehicle_reg: demoVehicle.registration_number,
-        vehicle_image: demoVehicle.image_url,
-        model_year: demoVehicle.model_year || 2025,
-        badge: "Demo Showcase",
-        base_vehicle_fuel_rate: baseFuelRate,
-        driver_night_allowance: nightAllowance,
-        tolls_state_permit_taxes: includeTolls ? tollsAmount : 0,
-        total_quote: totalQuote,
-        per_person_fare: perPersonFare,
-        inclusions:
-          customInclusions || [
-            `Fuel for complete ${tripRequest.distance_km} km route itinerary`,
-            "Chauffeur uniform, night stay bata & meals",
-            "Dual AC operation across highways & cities",
-          ],
-        exclusions:
-          customExclusions || [
-            "Monument entry tickets / Guide fee",
-            "Hotel overnight parking charges (if levied)",
-          ],
-        validity_hours: validityHours,
-        operator_note: operatorNote || "Submitted via SEVA First Demo Showcase Mode.",
-        status: "pending" as const,
-        created_at: new Date().toISOString(),
-      };
-      saveShowcaseQuote(demoQuote);
-      showToast(
-        `Demo Showcase quote ₹${totalQuote.toLocaleString("en-IN")} added! Open Cab Offers to compare.`,
-        "success"
-      );
-      onQuotationSubmitted(demoQuote);
-      return;
-    }
-
     if (!user) {
       showToast(
         "Please sign in as a verified Fleet Partner to submit your quotation — your quote amounts are preserved.",
@@ -732,28 +662,6 @@ export default function QuoteSubmitterModal({
 
           {/* Action Bar */}
           <div className="pt-2 space-y-2.5">
-            {showcaseMode && (!user || profile?.role !== "operator" || profile?.verified === false) ? (
-              <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-center justify-between gap-2">
-                <span>
-                  <strong>Demo Showcase Mode active:</strong> Submit without login (saved locally in browser &amp; badged <em>Demo Showcase</em>).
-                </span>
-              </div>
-            ) : !user ? (
-              <div className="p-2.5 rounded-xl bg-[#F7F8FA] border border-[#E5EAF0] text-[11px] text-[#475569] flex items-center justify-between gap-2">
-                <span>Running a live SEVA First demo?</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowcaseModeEnabled(true);
-                    showToast("Demo Showcase Mode enabled for this browser.", "info");
-                  }}
-                  className="px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer shrink-0"
-                >
-                  Enable Showcase
-                </button>
-              </div>
-            ) : null}
-
             <div className="text-[11px] text-[#718096] flex items-center justify-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-[#075E54]" />
               Binding quote: 100% honest pricing guarantee. No hidden surcharges.
@@ -774,25 +682,14 @@ export default function QuoteSubmitterModal({
               <button
                 type="button"
                 onClick={handleSubmit}
-                disabled={
-                  isSubmitting ||
-                  (!showcaseMode && (vehicles.length === 0 || profile?.verified === false))
-                }
-                className={`flex-1 py-2.5 active:scale-[0.99] text-white font-medium text-xs sm:text-sm rounded-xl shadow-xs flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer ${
-                  showcaseMode && (!user || profile?.role !== "operator" || profile?.verified === false)
-                    ? "bg-amber-600 hover:bg-amber-700"
-                    : "bg-[#075E54] hover:bg-[#064e46]"
-                }`}
+                disabled={isSubmitting || vehicles.length === 0 || profile?.verified === false}
+                className="flex-1 py-2.5 active:scale-[0.99] text-white font-medium text-xs sm:text-sm rounded-xl shadow-xs flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer bg-[#075E54] hover:bg-[#064e46]"
               >
                 {isSubmitting ? (
                   <span>Sending to Traveler Console...</span>
                 ) : (
                   <>
-                    <span>
-                      {showcaseMode && (!user || profile?.role !== "operator" || profile?.verified === false)
-                        ? `Send Demo Quote ₹${totalQuote.toLocaleString("en-IN")}`
-                        : `Send Binding Quotation ₹${totalQuote.toLocaleString("en-IN")}`}
-                    </span>
+                    <span>{`Send Binding Quotation ₹${totalQuote.toLocaleString("en-IN")}`}</span>
                     <Send className="w-3.5 h-3.5" />
                   </>
                 )}
