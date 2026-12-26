@@ -16,7 +16,7 @@ import {
   Landmark,
   HeartHandshake,
   Briefcase,
-  Sparkles,
+  Sun,
 } from "lucide-react";
 
 interface CircuitItem {
@@ -143,7 +143,7 @@ const THEMES: { id: string; label: string; icon: React.ComponentType<{ className
   { id: "All", label: "All Corridors", icon: Compass },
   { id: "Family", label: "Family", icon: HeartHandshake },
   { id: "Heritage", label: "Heritage", icon: Landmark },
-  { id: "Pilgrimage", label: "Pilgrimage", icon: Sparkles },
+  { id: "Pilgrimage", label: "Pilgrimage", icon: Sun },
   { id: "Hills", label: "Hills", icon: Mountain },
   { id: "Corporate", label: "Corporate / Offsite", icon: Briefcase },
 ];

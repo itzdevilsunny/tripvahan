@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { AlertTriangle, ArrowRight, Clock, MapPin, RefreshCw, Route, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowRight, Clock, MapPin, RefreshCw, Route } from "lucide-react";
 import { useToast } from "@/components/common/ToastProvider";
 import {
   PARTNER_RATE_CARDS,
@@ -227,7 +227,7 @@ export default function RouteMapCostPanel({
         onApplyRecommendedOrder && (
           <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#F0FAF6] border border-[#075E54]/25 text-xs">
             <div className="flex items-start gap-2 min-w-0">
-              <Sparkles className="w-4 h-4 text-[#075E54] shrink-0 mt-0.5" />
+              <Route className="w-4 h-4 text-[#075E54] shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <p className="font-semibold text-[#075E54]">Smarter stop order available</p>
                 <p className="text-[11px] text-[#475569] truncate">

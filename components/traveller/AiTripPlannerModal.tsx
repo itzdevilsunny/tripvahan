@@ -2,11 +2,9 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Sparkles,
   Send,
   X,
   RotateCcw,
-  Bot,
   User,
   Car,
   CheckCircle2,
@@ -205,19 +203,19 @@ const STARTER_PROMPTS_BY_LANG: Record<AssistantLanguage, { label: string; text: 
 };
 
 function engineBadgeLabel(engine?: ChatMessage["engine"]) {
-  if (engine === "groq_live") return "Live Co-Pilot";
-  if (engine === "gemini_live") return "Live Co-Pilot";
-  return "Tripvahan Co-Pilot";
+  if (engine === "groq_live") return "Tripvahan Desk";
+  if (engine === "gemini_live") return "Tripvahan Desk";
+  return "Tripvahan Desk";
 }
 
 function renderFormattedLine(line: string, key: number) {
   // Simple safe **bold** renderer (no dangerouslySetInnerHTML)
   const parts = line.split(/(\*\*[^*]+\*\*)/g);
   return (
-    <p key={key} className="leading-relaxed text-slate-200">
+    <p key={key} className="leading-relaxed text-[#1E293B]">
       {parts.map((part, idx) =>
         part.startsWith("**") && part.endsWith("**") ? (
-          <strong key={idx} className="font-semibold text-white">
+          <strong key={idx} className="font-semibold text-[#0F172A]">
             {part.slice(2, -2)}
           </strong>
         ) : (
@@ -233,7 +231,7 @@ const INITIAL_WELCOME: ChatMessage = {
   role: "assistant",
   engine: "structured_guide",
   content:
-    "Hey! I'm your **Tripvahan Co-Pilot**. Tell me where you want to go in **English, हिंदी, or Hinglish** — I'll plan your route, pick the best cab for your budget, or help with bookings, OTP trip sheets, saved profile address, and fleet quotes.",
+    "Namaste! Welcome to **Tripvahan Desk**. Tell us your route in **English, हिंदी, or Hinglish** — we'll plan your trip, recommend the right cab for your budget, or help with bookings, OTP trip sheets, saved address, and fleet quotes.",
   quick_actions: [
     { label: "Explore Circuits", tab: "explore" },
     { label: "View Cab Offers", tab: "offers" },
@@ -525,39 +523,37 @@ export default function AiTripPlannerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
-        aria-labelledby="tripvahan-assistant-title"
+        aria-labelledby="tripvahan-desk-title"
         onClick={(e) => e.stopPropagation()}
-        className="bg-[#0B1220] rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-700/70"
+        className="bg-white rounded-t-3xl sm:rounded-2xl max-w-2xl w-full h-[88vh] sm:h-[640px] sm:max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-[#E2E8F0]"
       >
-        {/* Colourful Dark Header */}
-        <div className="bg-gradient-to-r from-[#0F172A] via-[#0C2F34] to-[#1E1B4B] text-white px-5 py-4 flex items-center justify-between gap-3 shrink-0 border-b border-white/10">
+        {/* Clean Branded Header — Tripvahan Logo (Zero sparkles, zero neon glow) */}
+        <div className="bg-[#075E54] text-white px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 shrink-0 border-b border-[#064e46]">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 via-cyan-400 to-indigo-500 p-[1.5px] shrink-0 shadow-lg shadow-emerald-500/20">
-              <div className="w-full h-full rounded-[14px] bg-[#0B1220] flex items-center justify-center">
-                <Sparkles className="w-5 h-5 text-emerald-300" />
-              </div>
+            <div className="w-9 h-9 rounded-xl bg-white text-[#075E54] flex items-center justify-center shrink-0 shadow-xs">
+              <Car className="w-5 h-5 stroke-[2.2]" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2
-                  id="tripvahan-assistant-title"
-                  className="text-sm sm:text-base font-bold tracking-tight truncate text-white"
+                  id="tripvahan-desk-title"
+                  className="text-sm sm:text-[15px] font-bold tracking-tight truncate text-white"
                 >
-                  Tripvahan Co-Pilot
+                  Tripvahan Desk
                 </h2>
-                <span className="inline-flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/15 text-emerald-50">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" />
                   Online
                 </span>
               </div>
-              <p className="text-[11px] text-slate-300 truncate">
-                Voice &amp; chat · English · हिंदी · Hinglish
+              <p className="text-[11px] text-emerald-100/90 truncate">
+                Travel planner &amp; support · English · हिंदी · Hinglish
               </p>
             </div>
           </div>
@@ -566,8 +562,8 @@ export default function AiTripPlannerModal({
             <label className="sr-only" htmlFor="assistant-lang-select">
               Language
             </label>
-            <div className="relative flex items-center bg-white/10 hover:bg-white/15 border border-white/15 rounded-xl px-2 py-1 text-[11px] font-medium text-white transition-colors">
-              <Globe className="w-3 h-3 mr-1 shrink-0 text-cyan-300" />
+            <div className="relative flex items-center bg-white/12 hover:bg-white/20 rounded-lg px-2 py-1 text-[11px] font-medium text-white transition-colors">
+              <Globe className="w-3 h-3 mr-1 shrink-0 text-emerald-100" />
               <select
                 id="assistant-lang-select"
                 value={language}
@@ -584,9 +580,9 @@ export default function AiTripPlannerModal({
             <button
               type="button"
               onClick={handleResetChat}
-              title="New chat"
-              aria-label="New chat"
-              className="px-2 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-[11px] font-medium text-slate-200 flex items-center gap-1 cursor-pointer transition-colors"
+              title="New conversation"
+              aria-label="New conversation"
+              className="px-2 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 text-[11px] font-medium text-white flex items-center gap-1 cursor-pointer transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">New</span>
@@ -595,42 +591,39 @@ export default function AiTripPlannerModal({
               type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer transition-colors"
+              className="w-8 h-8 rounded-full bg-white/12 hover:bg-white/22 flex items-center justify-center text-white cursor-pointer transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Colourful Dark Quick Starter Chips */}
+        {/* Clean Topic Shortcuts */}
         {messages.length <= 1 && (
-          <div className="px-4 py-2.5 bg-[#0F172A] border-b border-slate-800 flex items-center gap-2 overflow-x-auto shrink-0">
-            {STARTER_PROMPTS_BY_LANG[language].map((chip, idx) => {
-              const accents = [
-                "border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/15",
-                "border-cyan-500/40 text-cyan-200 hover:bg-cyan-500/15",
-                "border-amber-500/40 text-amber-200 hover:bg-amber-500/15",
-                "border-indigo-500/40 text-indigo-200 hover:bg-indigo-500/15",
-              ];
-              return (
-                <button
-                  key={chip.label}
-                  type="button"
-                  onClick={() => sendMessage(chip.text)}
-                  disabled={loading}
-                  className={`text-[11px] font-medium px-3 py-1.5 rounded-full bg-slate-900/80 border shrink-0 transition-colors cursor-pointer disabled:opacity-50 ${
-                    accents[idx % accents.length]
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
+          <div className="px-4 py-2.5 bg-white border-b border-[#E5EAF0] flex items-center gap-2 overflow-x-auto shrink-0">
+            {STARTER_PROMPTS_BY_LANG[language].map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={() => sendMessage(chip.text)}
+                disabled={loading}
+                className="text-[11px] font-medium px-3 py-1.5 rounded-full bg-[#F6F7F9] border border-[#E5EAF0] text-[#172B2A] hover:bg-[#DDF7ED]/60 hover:border-[#075E54]/40 hover:text-[#075E54] shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {chip.label}
+              </button>
+            ))}
           </div>
         )}
 
-        {/* Scrollable Dark Chat History */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gradient-to-b from-[#0B1220] to-[#0F172A]">
+        {/* Clean Travel Desk Chat Area (WhatsApp/Intercom-style template) */}
+        <div
+          className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#F1F5F4]"
+          style={{
+            backgroundImage:
+              "radial-gradient(rgba(7, 94, 84, 0.045) 1px, transparent 1px)",
+            backgroundSize: "18px 18px",
+          }}
+        >
           {messages.map((msg) => {
             const isUser = msg.role === "user";
             return (
@@ -639,36 +632,33 @@ export default function AiTripPlannerModal({
                 className={`flex items-start gap-2.5 ${isUser ? "justify-end" : "justify-start"}`}
               >
                 {!isUser && (
-                  <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-slate-950 flex items-center justify-center shrink-0 mt-0.5 shadow-md shadow-emerald-500/20">
-                    <Bot className="w-3.5 h-3.5" />
+                  <div className="w-7 h-7 rounded-lg bg-[#075E54] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                    <Car className="w-3.5 h-3.5" />
                   </div>
                 )}
 
-                <div className={`max-w-[88%] space-y-2.5 ${isUser ? "items-end" : "items-start"}`}>
+                <div className={`max-w-[86%] space-y-2 ${isUser ? "items-end" : "items-start"}`}>
                   <div
-                    className={`rounded-2xl px-3.5 py-2.5 text-xs space-y-1.5 shadow-md ${
+                    className={`rounded-2xl px-3.5 py-2.5 text-xs space-y-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ${
                       isUser
-                        ? "bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-600 text-white rounded-tr-sm"
-                        : "bg-[#131C31] border border-slate-700/70 text-slate-200 rounded-tl-sm"
+                        ? "bg-[#075E54] text-white rounded-tr-sm"
+                        : "bg-white border border-[#E2E8F0] text-[#1E293B] rounded-tl-sm"
                     }`}
                   >
                     {!isUser && msg.engine && (
-                      <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-cyan-300 mb-1">
-                        <span className="inline-flex items-center gap-1">
-                          <Sparkles className="w-3 h-3 text-emerald-300" />
-                          <span>{engineBadgeLabel(msg.engine)}</span>
-                        </span>
+                      <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-[#075E54] pb-1 border-b border-slate-100">
+                        <span>{engineBadgeLabel(msg.engine)}</span>
                         <button
                           type="button"
                           onClick={() => handleSpeakMessage(msg)}
                           aria-label={speakingMsgId === msg.id ? "Stop voice playback" : "Read response aloud"}
                           title={speakingMsgId === msg.id ? "Stop speaking" : "Listen"}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/5 hover:bg-emerald-500/20 text-emerald-300 cursor-pointer transition-colors"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#F1F5F4] hover:bg-[#DDF7ED] text-[#075E54] cursor-pointer transition-colors"
                         >
                           {speakingMsgId === msg.id ? (
                             <>
-                              <VolumeX className="w-3 h-3 text-amber-300" />
-                              <span className="text-amber-300">Stop</span>
+                              <VolumeX className="w-3 h-3 text-red-600" />
+                              <span className="text-red-600">Stop</span>
                             </>
                           ) : (
                             <>
@@ -690,39 +680,39 @@ export default function AiTripPlannerModal({
 
                   {/* Inline Draft Trip Card */}
                   {!isUser && msg.draft_plan && (
-                    <div className="bg-[#131C31] rounded-2xl border border-emerald-500/40 p-3.5 shadow-lg space-y-2.5">
+                    <div className="bg-white rounded-2xl border border-[#075E54]/25 p-3.5 shadow-xs space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold text-emerald-300 flex items-center gap-1">
+                        <span className="text-[11px] font-bold text-[#075E54] flex items-center gap-1">
                           <MapPin className="w-3.5 h-3.5" />
                           Trip Draft Ready
                         </span>
-                        <span className="text-[10px] font-semibold bg-emerald-500/20 text-emerald-200 px-2 py-0.5 rounded-full">
+                        <span className="text-[10px] font-semibold bg-[#DDF7ED] text-[#075E54] px-2 py-0.5 rounded-full">
                           {msg.draft_plan.duration}
                         </span>
                       </div>
-                      <div className="text-xs text-white font-semibold">
+                      <div className="text-xs text-[#0F172A] font-semibold">
                         {msg.draft_plan.origin} → {msg.draft_plan.destination}
                         {msg.draft_plan.stops.length > 0 && (
-                          <span className="block text-[11px] font-normal text-slate-400 mt-0.5">
+                          <span className="block text-[11px] font-normal text-[#64748B] mt-0.5">
                             Stops: {msg.draft_plan.stops.join(" → ")}
                           </span>
                         )}
                       </div>
-                      <div className="flex flex-wrap gap-2 text-[11px] text-slate-300">
+                      <div className="flex flex-wrap gap-2 text-[11px] text-[#475569]">
                         <span>{msg.draft_plan.travellers_count} pax</span>
                         <span>·</span>
                         <span>{msg.draft_plan.luggage_bags} bags</span>
                         <span>·</span>
                         <span>~{msg.draft_plan.distance_km} km</span>
                         <span>·</span>
-                        <span className="font-semibold text-cyan-300">
+                        <span className="font-semibold text-[#075E54]">
                           {msg.draft_plan.matched_vehicle_class}
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleApplyDraft(msg.draft_plan!)}
-                        className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                        className="w-full py-2.5 px-3 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>Use This Trip Plan</span>
@@ -739,11 +729,11 @@ export default function AiTripPlannerModal({
                       : [msg.fleet_comparison.find((f) => f.recommended) || msg.fleet_comparison[0]];
                     const otherCount = msg.fleet_comparison.length - 1;
                     return (
-                      <div className="bg-[#131C31] rounded-2xl border border-slate-700/70 p-3 shadow-lg space-y-2">
+                      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-3 shadow-xs space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="text-[11px] font-bold text-white flex items-center gap-1.5">
-                            <IndianRupee className="w-3.5 h-3.5 text-amber-300" />
-                            <span>{showAll ? "All Cab Options" : "Best Cab for Your Trip"}</span>
+                          <div className="text-[11px] font-bold text-[#0F172A] flex items-center gap-1.5">
+                            <IndianRupee className="w-3.5 h-3.5 text-[#075E54]" />
+                            <span>{showAll ? "All Cab Options" : "Recommended Cab"}</span>
                           </div>
                           {otherCount > 0 && (
                             <button
@@ -751,7 +741,7 @@ export default function AiTripPlannerModal({
                               onClick={() =>
                                 setExpandedFleetIds((prev) => ({ ...prev, [msg.id]: !showAll }))
                               }
-                              className="text-[10px] font-semibold text-cyan-300 hover:underline cursor-pointer"
+                              className="text-[10px] font-semibold text-[#075E54] hover:underline cursor-pointer"
                             >
                               {showAll ? "Show best only" : `Compare all ${msg.fleet_comparison.length}`}
                             </button>
@@ -763,30 +753,30 @@ export default function AiTripPlannerModal({
                               key={opt.tier}
                               className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${
                                 opt.recommended
-                                  ? "bg-emerald-500/10 border-emerald-400/40"
-                                  : "bg-slate-900/60 border-slate-700/60"
+                                  ? "bg-[#F0FAF6] border-[#075E54]/30"
+                                  : "bg-[#F8FAFC] border-[#E2E8F0]"
                               }`}
                             >
                               <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-1.5 font-semibold text-white">
-                                  <Car className="w-3.5 h-3.5 text-emerald-300" />
+                                <div className="flex items-center gap-1.5 font-semibold text-[#0F172A]">
+                                  <Car className="w-3.5 h-3.5 text-[#075E54]" />
                                   <span>{opt.short_label}</span>
                                   {opt.recommended && (
-                                    <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-emerald-400 text-slate-950">
+                                    <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[#075E54] text-white">
                                       Best Match
                                     </span>
                                   )}
                                 </div>
                                 <div className="text-right">
-                                  <span className="font-bold text-emerald-300">
+                                  <span className="font-bold text-[#075E54]">
                                     ₹{opt.total_estimate.toLocaleString("en-IN")}
                                   </span>
-                                  <span className="text-[10px] text-slate-400 ml-1">
-                                    (₹{opt.per_person.toLocaleString("en-IN")}/person)
+                                  <span className="text-[10px] text-[#64748B] ml-1">
+                                    (₹{opt.per_person.toLocaleString("en-IN")}/pax)
                                   </span>
                                 </div>
                               </div>
-                              <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-400">
+                              <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-[#64748B]">
                                 <span>
                                   Up to {opt.max_pax} seats · {opt.max_bags} bags · ₹{opt.rate_per_km}/km
                                 </span>
@@ -794,8 +784,8 @@ export default function AiTripPlannerModal({
                                   <span
                                     className={`font-semibold px-1.5 py-0.5 rounded-full ${
                                       opt.within_budget
-                                        ? "bg-emerald-500/20 text-emerald-300"
-                                        : "bg-amber-500/20 text-amber-300"
+                                        ? "bg-[#DDF7ED] text-[#075E54]"
+                                        : "bg-amber-100 text-amber-800"
                                     }`}
                                   >
                                     {opt.within_budget ? "Within Budget" : "Over Budget"}
@@ -817,7 +807,7 @@ export default function AiTripPlannerModal({
                           key={`${msg.id}-${action.tab}-${action.label}`}
                           type="button"
                           onClick={() => handleJump(action.tab)}
-                          className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800/90 border border-cyan-400/30 text-cyan-200 hover:bg-cyan-500/20 flex items-center gap-1 cursor-pointer transition-colors"
+                          className="text-[11px] font-semibold px-3 py-1 rounded-full bg-white border border-[#E2E8F0] text-[#075E54] hover:bg-[#DDF7ED]/70 hover:border-[#075E54]/30 flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <Compass className="w-3 h-3" />
                           <span>{action.label}</span>
@@ -828,7 +818,7 @@ export default function AiTripPlannerModal({
                 </div>
 
                 {isUser && (
-                  <div className="w-7 h-7 rounded-xl bg-slate-700 text-white flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-7 h-7 rounded-lg bg-slate-200 text-[#172B2A] flex items-center justify-center shrink-0 mt-0.5">
                     <User className="w-3.5 h-3.5" />
                   </div>
                 )}
@@ -837,18 +827,18 @@ export default function AiTripPlannerModal({
           })}
 
           {loading && (
-            <div className="flex items-center gap-2 text-xs text-slate-300">
-              <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-slate-950 flex items-center justify-center">
-                <Bot className="w-3.5 h-3.5" />
+            <div className="flex items-center gap-2 text-xs text-[#64748B]">
+              <div className="w-7 h-7 rounded-lg bg-[#075E54] text-white flex items-center justify-center">
+                <Car className="w-3.5 h-3.5" />
               </div>
-              <span className="bg-[#131C31] border border-slate-700/70 px-3 py-2 rounded-2xl animate-pulse">
-                Checking routes, rates &amp; best cab...
+              <span className="bg-white border border-[#E2E8F0] px-3 py-2 rounded-2xl shadow-xs">
+                Checking routes &amp; partner rates...
               </span>
             </div>
           )}
 
           {errorMsg && (
-            <div className="p-2.5 rounded-xl bg-red-500/15 border border-red-400/40 text-xs text-red-200 flex items-center gap-2">
+            <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{errorMsg}</span>
             </div>
@@ -857,15 +847,15 @@ export default function AiTripPlannerModal({
           <div ref={scrollEndRef} />
         </div>
 
-        {/* Dark Input Footer with Glowing Voice Mic */}
-        <div className="bg-[#0F172A] border-t border-slate-800 shrink-0">
+        {/* Clean Composer Footer */}
+        <div className="bg-white border-t border-[#E5EAF0] shrink-0">
           {voiceNote && (
-            <div className="px-4 pt-2.5 text-[11px] font-medium text-emerald-300 flex items-center justify-between gap-2">
+            <div className="px-4 pt-2 text-[11px] font-medium text-[#075E54] flex items-center justify-between gap-2">
               <span className={isListening ? "animate-pulse" : ""}>{voiceNote}</span>
               <button
                 type="button"
                 onClick={() => setVoiceNote(null)}
-                className="text-slate-400 hover:text-white cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
                 aria-label="Dismiss voice note"
               >
                 <X className="w-3 h-3" />
@@ -888,8 +878,8 @@ export default function AiTripPlannerModal({
               title={isListening ? "Stop listening" : "Speak in English, Hindi, or Hinglish"}
               className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-all cursor-pointer disabled:opacity-50 ${
                 isListening
-                  ? "bg-rose-500 border-rose-400 text-white shadow-lg shadow-rose-500/40 ring-4 ring-rose-500/25 animate-pulse"
-                  : "bg-slate-800 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/20"
+                  ? "bg-red-600 border-red-600 text-white animate-pulse"
+                  : "bg-[#F6F7F9] border-[#E2E8F0] text-[#075E54] hover:bg-[#DDF7ED]/70"
               }`}
             >
               {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
@@ -906,13 +896,13 @@ export default function AiTripPlannerModal({
                   : "Type or speak in English, हिंदी, or Hinglish..."
               }
               maxLength={1000}
-              className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#131C31] text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400"
+              className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F6F7F9] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:bg-white focus:border-[#075E54]"
             />
             <button
               type="submit"
               disabled={loading || !input.trim()}
               aria-label="Send message"
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-40 transition-all"
+              className="px-4 py-2.5 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white font-semibold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-45 transition-colors"
             >
               <Send className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Send</span>

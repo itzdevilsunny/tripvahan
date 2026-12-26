@@ -11,7 +11,7 @@ import {
   ArrowRight,
   Filter,
   CheckCircle2,
-  Sparkles,
+  TrendingUp,
   Inbox,
   RefreshCw,
 } from "lucide-react";
@@ -371,7 +371,7 @@ export default function TripRequestsMarketplace({
                     </div>
 
                     <div className="text-right flex items-center gap-1.5 text-xs text-[#718096]">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      <TrendingUp className="w-3.5 h-3.5 text-[#075E54] shrink-0" />
                       <div>
                         <div className="font-semibold text-[#172B2A]">
                           {req.quotes_count > 0 ? `${req.quotes_count} quotes` : "No quotes yet"}

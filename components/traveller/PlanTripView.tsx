@@ -14,7 +14,6 @@ import {
   BookmarkCheck,
   Plus,
   RefreshCw,
-  Sparkles,
   ArrowUp,
   ArrowDown,
   SlidersHorizontal,
@@ -590,15 +589,15 @@ export default function PlanTripView({
         </div>
       )}
 
-      {/* AI Transfer Notice */}
+      {/* Trip Plan Transfer Notice */}
       {aiNotice && (
         <div className="bg-[#DDF7ED] border border-[#075E54]/30 rounded-2xl p-3.5 flex items-center justify-between gap-3 text-xs shadow-xs animate-in fade-in">
           <div className="flex items-center gap-2.5">
             <span className="w-7 h-7 rounded-full bg-[#075E54] text-white flex items-center justify-center shrink-0">
-              <Sparkles className="w-4 h-4 text-[#DDF7ED]" />
+              <CheckCircle2 className="w-4 h-4 text-[#DDF7ED]" />
             </span>
             <div>
-              <p className="font-bold text-[#075E54]">AI Recommendation Applied</p>
+              <p className="font-bold text-[#075E54]">Trip Plan Applied</p>
               <p className="text-[11px] text-[#172B2A]/80">{aiNotice}</p>
               {aiPrefilledFields.length > 0 && (
                 <div className="flex flex-wrap gap-1 mt-1.5">
