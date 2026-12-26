@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowRight, Clock, MapPin, RefreshCw, Route, Sparkles } 
 import { useToast } from "@/components/common/ToastProvider";
 import {
   PARTNER_RATE_CARDS,
+  TollPermitEstimate,
   VehicleRateCard,
   estimatePartnerCost,
   inferVehicleTier,
@@ -49,6 +50,9 @@ export interface RouteEstimateData {
   recommended_stop_order?: string[];
   is_order_recommended?: boolean;
   geometry: Array<[number, number]>;
+  states_visited?: string[];
+  crossed_states?: string[];
+  toll_permit_by_tier?: Record<VehicleRateCard["id"], TollPermitEstimate>;
   source: "osrm_routing" | "haversine_estimate" | "geocoding_unresolved";
   message?: string;
 }
@@ -350,19 +354,45 @@ export default function RouteMapCostPanel({
                 ₹{costBreakdown.driverAllowance.toLocaleString("en-IN")}
               </span>
             </div>
-            <div className="flex justify-between text-[#475569]">
-              <span>Estimated FASTag Tolls &amp; State Permits</span>
-              <span className="font-semibold text-[#172B2A]">
-                ₹{costBreakdown.estimatedTolls.toLocaleString("en-IN")}
-              </span>
-            </div>
-            <div className="flex justify-between pt-2 border-t border-[#075E54]/20 text-sm font-bold text-[#075E54]">
-              <span>Estimated Partner Fare</span>
-              <span>₹{costBreakdown.total.toLocaleString("en-IN")}</span>
-            </div>
-            <p className="text-[10px] text-[#475569]">
-              Typical verified fleet quotes: ₹{costBreakdown.rangeMin.toLocaleString("en-IN")} – ₹{costBreakdown.rangeMax.toLocaleString("en-IN")} (min {costBreakdown.rateCard.minKmPerDay} km/day standard).
-            </p>
+            {(() => {
+              const tp = estimate?.toll_permit_by_tier?.[selectedTier];
+              const permitInr = tp?.estimated_state_permit_inr || 0;
+              const crossed = tp?.crossed_states || [];
+              const displayTotal = costBreakdown.total + permitInr;
+              return (
+                <>
+                  <div className="flex justify-between text-[#475569]">
+                    <span>Estimated FASTag Tolls</span>
+                    <span className="font-semibold text-[#172B2A]">
+                      ₹{costBreakdown.estimatedTolls.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                  {permitInr > 0 ? (
+                    <div className="flex justify-between text-[#475569]">
+                      <span>
+                        Indicative State Permits ({crossed.length} border{crossed.length > 1 ? "s" : ""}:{" "}
+                        {tp?.permit_breakdown.map((p) => p.code).join(", ")})
+                      </span>
+                      <span className="font-semibold text-[#172B2A]">
+                        ₹{permitInr.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex justify-between text-[#475569]">
+                      <span>State Border Permits</span>
+                      <span className="font-semibold text-[#075E54]">Intra-state (₹0)</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between pt-2 border-t border-[#075E54]/20 text-sm font-bold text-[#075E54]">
+                    <span>Estimated Partner Fare</span>
+                    <span>₹{displayTotal.toLocaleString("en-IN")}</span>
+                  </div>
+                  <p className="text-[10px] text-[#475569]">
+                    Typical verified fleet quotes: ₹{(costBreakdown.rangeMin + permitInr).toLocaleString("en-IN")} – ₹{(costBreakdown.rangeMax + permitInr).toLocaleString("en-IN")} (min {costBreakdown.rateCard.minKmPerDay} km/day standard).
+                  </p>
+                </>
+              );
+            })()}
           </div>
         ) : (
           <p className="text-[11px] text-[#718096]">

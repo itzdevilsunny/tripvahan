@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import {
+  VehicleRateCard,
+  estimateTollsAndPermits,
   formatDurationHours,
   haversineRoadEstimateKm,
   lookupKnownIndianCoords,
@@ -426,6 +428,26 @@ export async function POST(req: Request) {
     const safeDuration = drivingDurationHours ?? drivingDistanceKm / 60;
     const formatted_duration = formatDurationHours(safeDuration);
 
+    const placeDisplayNames = [
+      originGeo.display_name,
+      ...resolvedStops.map((s) => s.display_name || s.name),
+      destGeo.display_name,
+    ];
+    const tiers: VehicleRateCard["id"][] = ["sedan", "suv", "tempo", "coach"];
+    const toll_permit_by_tier = Object.fromEntries(
+      tiers.map((tier) => [
+        tier,
+        estimateTollsAndPermits({
+          placeDisplayNames,
+          oneWayDistanceKm: drivingDistanceKm,
+          isRoundTrip: false,
+          tier,
+        }),
+      ])
+    );
+    const states_visited = toll_permit_by_tier.sedan.states_visited;
+    const crossed_states = toll_permit_by_tier.sedan.crossed_states;
+
     return NextResponse.json({
       distance_km: drivingDistanceKm,
       duration_hours: safeDuration,
@@ -440,6 +462,9 @@ export async function POST(req: Request) {
       recommended_stop_order: recommendedOrderNames,
       is_order_recommended: isOrderRecommended,
       geometry,
+      states_visited,
+      crossed_states,
+      toll_permit_by_tier,
       source,
       geocoding_source: geocodingSource,
       ...(anyRateLimited ? { nominatim_rate_limited: true } : {}),

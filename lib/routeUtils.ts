@@ -400,3 +400,96 @@ export function lookupKnownIndianCoords(rawQuery: string): KnownPlaceCoords | nu
   }
   return null;
 }
+
+const INDIAN_STATES_AND_UTS: Array<{ code: string; name: string; aliases: string[]; fees: Record<VehicleRateCard["id"], number> }> = [
+  { code: "DL", name: "Delhi", aliases: ["delhi", "new delhi"], fees: { sedan: 100, suv: 100, tempo: 300, coach: 500 } },
+  { code: "UP", name: "Uttar Pradesh", aliases: ["uttar pradesh"], fees: { sedan: 150, suv: 250, tempo: 650, coach: 1200 } },
+  { code: "RJ", name: "Rajasthan", aliases: ["rajasthan"], fees: { sedan: 250, suv: 400, tempo: 1100, coach: 1800 } },
+  { code: "HR", name: "Haryana", aliases: ["haryana"], fees: { sedan: 100, suv: 150, tempo: 450, coach: 800 } },
+  { code: "HP", name: "Himachal Pradesh", aliases: ["himachal pradesh"], fees: { sedan: 300, suv: 450, tempo: 1200, coach: 2000 } },
+  { code: "UK", name: "Uttarakhand", aliases: ["uttarakhand", "uttaranchal"], fees: { sedan: 200, suv: 300, tempo: 850, coach: 1500 } },
+  { code: "PB", name: "Punjab", aliases: ["punjab"], fees: { sedan: 150, suv: 250, tempo: 700, coach: 1200 } },
+  { code: "CH", name: "Chandigarh", aliases: ["chandigarh"], fees: { sedan: 100, suv: 150, tempo: 400, coach: 700 } },
+  { code: "MH", name: "Maharashtra", aliases: ["maharashtra"], fees: { sedan: 200, suv: 350, tempo: 900, coach: 1600 } },
+  { code: "GA", name: "Goa", aliases: ["goa"], fees: { sedan: 250, suv: 400, tempo: 1000, coach: 1800 } },
+  { code: "KA", name: "Karnataka", aliases: ["karnataka"], fees: { sedan: 200, suv: 350, tempo: 950, coach: 1700 } },
+  { code: "TN", name: "Tamil Nadu", aliases: ["tamil nadu"], fees: { sedan: 200, suv: 300, tempo: 850, coach: 1500 } },
+  { code: "KL", name: "Kerala", aliases: ["kerala"], fees: { sedan: 200, suv: 350, tempo: 900, coach: 1600 } },
+  { code: "GJ", name: "Gujarat", aliases: ["gujarat"], fees: { sedan: 180, suv: 280, tempo: 750, coach: 1400 } },
+  { code: "MP", name: "Madhya Pradesh", aliases: ["madhya pradesh"], fees: { sedan: 150, suv: 250, tempo: 700, coach: 1300 } },
+  { code: "WB", name: "West Bengal", aliases: ["west bengal"], fees: { sedan: 150, suv: 250, tempo: 700, coach: 1200 } },
+  { code: "TS", name: "Telangana", aliases: ["telangana"], fees: { sedan: 180, suv: 280, tempo: 750, coach: 1300 } },
+  { code: "AP", name: "Andhra Pradesh", aliases: ["andhra pradesh"], fees: { sedan: 180, suv: 280, tempo: 750, coach: 1300 } },
+  { code: "JK", name: "Jammu and Kashmir", aliases: ["jammu and kashmir", "jammu & kashmir"], fees: { sedan: 250, suv: 400, tempo: 1100, coach: 1800 } },
+];
+
+export interface StatePermitBreakdownItem {
+  code: string;
+  name: string;
+  estimated_fee_inr: number;
+}
+
+export interface TollPermitEstimate {
+  states_visited: string[];
+  crossed_states: string[];
+  estimated_fastag_tolls_inr: number;
+  estimated_state_permit_inr: number;
+  total_tolls_and_permits_inr: number;
+  permit_breakdown: StatePermitBreakdownItem[];
+}
+
+export function inferIndianStateFromName(displayName: string): { code: string; name: string; fees: Record<VehicleRateCard["id"], number> } | null {
+  const lower = String(displayName || "").toLowerCase();
+  if (!lower) return null;
+  for (const state of INDIAN_STATES_AND_UTS) {
+    if (state.aliases.some((alias) => lower.includes(alias))) {
+      return state;
+    }
+  }
+  return null;
+}
+
+/**
+ * Estimates FASTag highway tolls and commercial interstate border entry taxes/permits
+ * from resolved route states and vehicle tier.
+ * Clearly indicative reference values — final tolls/permits depend on exact plaza & permit type.
+ */
+export function estimateTollsAndPermits(params: {
+  placeDisplayNames: string[];
+  oneWayDistanceKm: number;
+  isRoundTrip?: boolean;
+  tier: VehicleRateCard["id"];
+}): TollPermitEstimate {
+  const seenCodes = new Set<string>();
+  const orderedStates: Array<{ code: string; name: string; fees: Record<VehicleRateCard["id"], number> }> = [];
+
+  for (const raw of params.placeDisplayNames) {
+    const matched = inferIndianStateFromName(raw);
+    if (matched && !seenCodes.has(matched.code)) {
+      seenCodes.add(matched.code);
+      orderedStates.push(matched);
+    }
+  }
+
+  // First state is origin state; subsequent unique states require interstate entry permit/tax
+  const crossed = orderedStates.slice(1);
+  const permitBreakdown: StatePermitBreakdownItem[] = crossed.map((s) => ({
+    code: s.code,
+    name: s.name,
+    estimated_fee_inr: s.fees[params.tier] ?? 200,
+  }));
+  const estimatedStatePermitInr = permitBreakdown.reduce((sum, item) => sum + item.estimated_fee_inr, 0);
+
+  const totalKm = params.isRoundTrip ? Math.max(0, params.oneWayDistanceKm) * 2 : Math.max(0, params.oneWayDistanceKm);
+  const rateCard = PARTNER_RATE_CARDS[params.tier];
+  const estimatedFastagTollsInr = Math.round(totalKm * rateCard.tollFactorPerKm);
+
+  return {
+    states_visited: orderedStates.map((s) => s.name),
+    crossed_states: crossed.map((s) => s.name),
+    estimated_fastag_tolls_inr: estimatedFastagTollsInr,
+    estimated_state_permit_inr: estimatedStatePermitInr,
+    total_tolls_and_permits_inr: estimatedFastagTollsInr + estimatedStatePermitInr,
+    permit_breakdown: permitBreakdown,
+  };
+}
