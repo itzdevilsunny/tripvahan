@@ -6,7 +6,9 @@ import { Quotation, TripRequest } from "@/lib/types";
 import {
   REVISION_QUICK_TAGS,
   createQuoteRevision,
+  createQuoteRevisionApi,
 } from "@/lib/quoteRevisions";
+import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 
 interface QuoteRevisionModalProps {
   quotation: Quotation;
@@ -24,6 +26,7 @@ export default function QuoteRevisionModal({
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -40,24 +43,68 @@ export default function QuoteRevisionModal({
     setError(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedTags.length === 0 && !note.trim()) {
       setError("Pick at least one tweak or write a short note for the fleet partner.");
       return;
     }
 
-    createQuoteRevision({
-      quotation_id: quotation.id,
-      trip_request_id: tripRequest.id,
-      trip_code: tripRequest.trip_code,
-      circuit_title: tripRequest.circuit_title,
-      operator_name: quotation.operator_name,
-      vehicle_name: quotation.vehicle_name,
-      requested_changes: selectedTags,
-      note,
-    });
-    onSubmitted();
+    setSubmitting(true);
+    setError(null);
+    try {
+      if (isSupabaseConfigured && quotation.operator_id) {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (session?.access_token) {
+          const apiRes = await createQuoteRevisionApi(session.access_token, {
+            quotation_id: quotation.id,
+            trip_request_id: tripRequest.id,
+            trip_code: tripRequest.trip_code,
+            circuit_title: tripRequest.circuit_title,
+            operator_id: quotation.operator_id,
+            operator_name: quotation.operator_name,
+            vehicle_name: quotation.vehicle_name,
+            requested_changes: selectedTags,
+            note,
+          });
+          if (apiRes.ok) {
+            createQuoteRevision({
+              quotation_id: quotation.id,
+              trip_request_id: tripRequest.id,
+              trip_code: tripRequest.trip_code,
+              circuit_title: tripRequest.circuit_title,
+              operator_name: quotation.operator_name,
+              vehicle_name: quotation.vehicle_name,
+              requested_changes: selectedTags,
+              note,
+            });
+            onSubmitted();
+            return;
+          }
+          // If migration is not yet applied (503), save locally so UI remains usable with honest note
+          if (apiRes.status !== 503) {
+            setError(apiRes.error);
+            return;
+          }
+        }
+      }
+
+      createQuoteRevision({
+        quotation_id: quotation.id,
+        trip_request_id: tripRequest.id,
+        trip_code: tripRequest.trip_code,
+        circuit_title: tripRequest.circuit_title,
+        operator_name: quotation.operator_name,
+        vehicle_name: quotation.vehicle_name,
+        requested_changes: selectedTags,
+        note,
+      });
+      onSubmitted();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -160,9 +207,10 @@ export default function QuoteRevisionModal({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white text-xs font-semibold shadow-xs cursor-pointer"
+              disabled={submitting}
+              className="px-4 py-2 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white text-xs font-semibold shadow-xs cursor-pointer disabled:opacity-50"
             >
-              Send Revision Request
+              {submitting ? "Sending..." : "Send Revision Request"}
             </button>
           </div>
         </form>

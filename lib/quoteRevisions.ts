@@ -6,6 +6,8 @@ export interface QuoteRevisionRequest {
   trip_request_id: string;
   trip_code?: string;
   circuit_title?: string;
+  traveler_id?: string;
+  operator_id?: string;
   operator_name: string;
   vehicle_name?: string;
   requested_changes: string[];
@@ -13,6 +15,7 @@ export interface QuoteRevisionRequest {
   status: RevisionStatus;
   created_at: string;
   updated_at: string;
+  synced?: boolean;
 }
 
 export const REVISION_QUICK_TAGS = [
@@ -134,5 +137,43 @@ export function deleteQuoteRevision(id: string): void {
   const next = items.filter((item) => item.id !== id);
   if (next.length !== items.length) {
     saveQuoteRevisions(next);
+  }
+}
+
+export async function createQuoteRevisionApi(
+  accessToken: string,
+  input: {
+    quotation_id: string;
+    trip_request_id: string;
+    trip_code?: string;
+    circuit_title?: string;
+    operator_id: string;
+    operator_name: string;
+    vehicle_name?: string;
+    requested_changes: string[];
+    note: string;
+  }
+): Promise<{ ok: true; data: QuoteRevisionRequest } | { ok: false; error: string; status: number }> {
+  try {
+    const res = await fetch("/api/quotations/revisions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(input),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        error: body?.error || `Failed to save revision (HTTP ${res.status})`,
+      };
+    }
+    emitUpdate();
+    return { ok: true, data: { ...body.data, synced: true } };
+  } catch (err: any) {
+    return { ok: false, status: 0, error: err?.message || "Network error" };
   }
 }
