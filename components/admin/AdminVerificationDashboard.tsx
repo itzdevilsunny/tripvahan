@@ -33,6 +33,7 @@ import { dataService } from "@/lib/dataService";
 import { supabase } from "@/lib/supabase";
 import AuthModal from "@/components/common/AuthModal";
 import { useToast } from "@/components/common/ToastProvider";
+import AdminDisputesPanel from "./AdminDisputesPanel";
 
 export default function AdminVerificationDashboard() {
   const { showToast } = useToast();
@@ -606,6 +607,9 @@ export default function AdminVerificationDashboard() {
           ))
         )}
       </div>
+
+      {/* Admin Disputes & Issue Desk */}
+      <AdminDisputesPanel />
 
       {/* Inspection Modal */}
       {selectedOperator && (
