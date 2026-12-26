@@ -18,11 +18,18 @@ import {
   KeyRound,
   UserCheck,
   Share2,
+  BookmarkCheck,
+  Bookmark,
 } from "lucide-react";
 import { Booking, PaymentSummary, TripSheet } from "@/lib/types";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { useToast } from "@/components/common/ToastProvider";
 import { GstBillingProfile, loadGstBillingProfile } from "@/lib/gstBillingProfile";
+import {
+  isVoucherSavedOffline,
+  removeOfflineVoucher,
+  saveVoucherOffline,
+} from "@/lib/offlineVouchers";
 
 interface Props {
   booking: Booking;
@@ -36,10 +43,12 @@ export default function BookingVoucherModal({ booking, onClose }: Props) {
   const [paymentSummary, setPaymentSummary] = useState<PaymentSummary | null>(null);
   const [showGstBreakup, setShowGstBreakup] = useState(true);
   const [gstProfile, setGstProfile] = useState<GstBillingProfile | null>(null);
+  const [savedOffline, setSavedOffline] = useState(false);
 
   useEffect(() => {
     setGstProfile(loadGstBillingProfile());
-  }, []);
+    setSavedOffline(isVoucherSavedOffline(booking.id));
+  }, [booking.id]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -94,6 +103,24 @@ export default function BookingVoucherModal({ booking, onClose }: Props) {
     window.print();
   };
 
+  const handleToggleOffline = () => {
+    if (savedOffline) {
+      removeOfflineVoucher(booking.id);
+      setSavedOffline(false);
+      showToast("Removed offline voucher copy from this device.", "info");
+      return;
+    }
+    saveVoucherOffline({
+      booking,
+      formattedDate,
+      driverName: tripSheet?.driver_name || undefined,
+      driverPhone: tripSheet?.driver_phone || booking.driver_phone || undefined,
+      balanceDueInr: paymentSummary?.balance_due_inr,
+    });
+    setSavedOffline(true);
+    showToast("Saved for offline viewing (no OTPs stored).", "success");
+  };
+
   const formattedDate = booking.pickup_date || (booking.start_date ? new Date(booking.start_date).toLocaleDateString("en-IN") : "Confirmed Schedule");
 
   const handleShareWhatsApp = () => {
@@ -145,6 +172,19 @@ export default function BookingVoucherModal({ booking, onClose }: Props) {
             <span className="font-bold text-sm tracking-wide truncate">Tripvahan Voucher &amp; GST Duty Slip</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleToggleOffline}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs ${
+                savedOffline
+                  ? "bg-emerald-100 text-[#075E54] hover:bg-emerald-200"
+                  : "bg-slate-800 hover:bg-slate-700 text-white"
+              }`}
+              title="Save voucher summary on this device for low-network travel"
+            >
+              {savedOffline ? <BookmarkCheck className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{savedOffline ? "Saved Offline" : "Save Offline"}</span>
+            </button>
             <button
               type="button"
               onClick={handleShareWhatsApp}

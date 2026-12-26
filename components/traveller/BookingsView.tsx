@@ -18,6 +18,8 @@ import {
   FileText,
   Calendar,
   RotateCcw,
+  BookmarkCheck,
+  Trash2,
 } from "lucide-react";
 import { Booking } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
@@ -25,6 +27,12 @@ import { useAuth } from "@/lib/authContext";
 import { useToast } from "@/components/common/ToastProvider";
 import { getVehicleImage } from "@/lib/mediaAssets";
 import { calculateCancellationRefund } from "@/lib/cancellationPolicy";
+import {
+  OFFLINE_VOUCHERS_EVENT,
+  OfflineVoucherRecord,
+  loadOfflineVouchers,
+  removeOfflineVoucher,
+} from "@/lib/offlineVouchers";
 import BookingVoucherModal from "./BookingVoucherModal";
 import BookingPaymentModal from "./BookingPaymentModal";
 import BookingReviewModal from "./BookingReviewModal";
@@ -46,6 +54,14 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
   const [selectedVoucherBooking, setSelectedVoucherBooking] = useState<Booking | null>(null);
   const [selectedPaymentBooking, setSelectedPaymentBooking] = useState<Booking | null>(null);
   const [selectedReviewBooking, setSelectedReviewBooking] = useState<Booking | null>(null);
+  const [offlineVouchers, setOfflineVouchers] = useState<OfflineVoucherRecord[]>([]);
+
+  useEffect(() => {
+    const syncOffline = () => setOfflineVouchers(loadOfflineVouchers());
+    syncOffline();
+    window.addEventListener(OFFLINE_VOUCHERS_EVENT, syncOffline);
+    return () => window.removeEventListener(OFFLINE_VOUCHERS_EVENT, syncOffline);
+  }, []);
 
   const loadBookings = async () => {
     setLoading(true);
@@ -97,6 +113,74 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
           {bookings.filter((b) => b.journey_status !== "Cancelled").length} Active
         </span>
       </div>
+
+      {/* Offline Saved Vouchers (accessible even without mobile network) */}
+      {offlineVouchers.length > 0 && (
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#075E54]/25 shadow-xs space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <BookmarkCheck className="w-4 h-4 text-[#075E54]" />
+              <div>
+                <h3 className="text-xs sm:text-sm font-bold text-[#172B2A]">
+                  Saved Offline Vouchers ({offlineVouchers.length})
+                </h3>
+                <p className="text-[11px] text-[#718096]">
+                  Available on this device without signal (OTPs excluded for safety)
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {offlineVouchers.map((ov) => (
+              <div
+                key={ov.booking_id}
+                className="p-3 rounded-xl bg-[#F7F8FA] border border-[#E5EAF0] text-xs space-y-1.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="font-mono text-[10px] font-bold text-[#075E54]">
+                      #{ov.booking_code}
+                    </span>
+                    <p className="font-semibold text-[#172B2A] leading-snug">{ov.circuit_title}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeOfflineVoucher(ov.booking_id)}
+                    aria-label={`Remove offline voucher ${ov.booking_code}`}
+                    className="p-1 rounded-lg text-[#718096] hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <p className="text-[11px] text-[#475569]">
+                  {ov.vehicle_name} · <span className="font-mono">{ov.vehicle_reg}</span>
+                </p>
+                <p className="text-[11px] text-[#718096]">
+                  {ov.pickup_date} · {ov.duration}
+                  {ov.driver_name ? ` · Driver: ${ov.driver_name}` : ""}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {ov.driver_phone && (
+                    <a
+                      href={`tel:${ov.driver_phone}`}
+                      className="px-2.5 py-1 rounded-lg bg-[#075E54] text-white text-[10px] font-semibold inline-flex items-center gap-1"
+                    >
+                      <Phone className="w-3 h-3" />
+                      Call Driver
+                    </a>
+                  )}
+                  <a
+                    href="tel:112"
+                    className="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200 text-[10px] font-semibold"
+                  >
+                    SOS 112
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <div className="bg-white rounded-2xl p-8 border border-[#E5EAF0] shadow-xs text-center space-y-2">
