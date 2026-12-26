@@ -28,6 +28,7 @@ import SavedDriversPanel from "./SavedDriversPanel";
 import PartnerEarningsLedger from "./PartnerEarningsLedger";
 import FleetAvailabilityBoard from "./FleetAvailabilityBoard";
 import AuthModal from "@/components/common/AuthModal";
+import TripChatModal from "@/components/common/TripChatModal";
 import {
   QUOTE_REVISIONS_EVENT,
   QuoteRevisionRequest,
@@ -48,6 +49,7 @@ export default function PartnerHubView() {
   const [showDocVerification, setShowDocVerification] = useState(false);
   const [quotingTrip, setQuotingTrip] = useState<TripRequest | null>(null);
   const [tripSheetBooking, setTripSheetBooking] = useState<Booking | null>(null);
+  const [chatBooking, setChatBooking] = useState<Booking | null>(null);
   const [revisions, setRevisions] = useState<QuoteRevisionRequest[]>([]);
 
   useEffect(() => {
@@ -649,13 +651,24 @@ export default function PartnerHubView() {
                       ? `Advance Paid · Bal ₹${Number(b.balance_due_inr ?? 0).toLocaleString("en-IN")}`
                       : "Pending Advance"}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setTripSheetBooking(b)}
-                    className="px-2.5 py-1 rounded-lg bg-[#DDF7ED] hover:bg-emerald-100 text-[#075E54] text-[10px] font-semibold cursor-pointer transition-colors"
-                  >
-                    Driver &amp; Trip Sheet
-                  </button>
+                  <div className="flex flex-wrap justify-end gap-1.5">
+                    {user?.id && (
+                      <button
+                        type="button"
+                        onClick={() => setChatBooking(b)}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-[#E5EAF0] hover:border-[#075E54]/40 text-[#172B2A] text-[10px] font-semibold cursor-pointer transition-colors"
+                      >
+                        Chat
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setTripSheetBooking(b)}
+                      className="px-2.5 py-1 rounded-lg bg-[#DDF7ED] hover:bg-emerald-100 text-[#075E54] text-[10px] font-semibold cursor-pointer transition-colors"
+                    >
+                      Driver &amp; Trip Sheet
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -681,6 +694,19 @@ export default function PartnerHubView() {
           booking={tripSheetBooking}
           onClose={() => setTripSheetBooking(null)}
           onUpdated={loadData}
+        />
+      )}
+
+      {/* Partner <-> Traveller In-App Chat */}
+      {chatBooking && user?.id && (
+        <TripChatModal
+          tripRequestId={chatBooking.trip_request_id}
+          quotationId={chatBooking.quotation_id}
+          travelerId={chatBooking.traveler_id}
+          operatorId={user.id}
+          partnerName={chatBooking.traveler_name || "Traveller"}
+          subtitle={`#${chatBooking.booking_code} · ${chatBooking.circuit_title}`}
+          onClose={() => setChatBooking(null)}
         />
       )}
 
