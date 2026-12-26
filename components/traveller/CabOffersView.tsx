@@ -27,6 +27,7 @@ import { dataService } from "@/lib/dataService";
 import { getVehicleImage } from "@/lib/mediaAssets";
 import QuoteComparisonModal from "./QuoteComparisonModal";
 import QuoteRevisionModal from "./QuoteRevisionModal";
+import VerifiedReviewsModal from "./VerifiedReviewsModal";
 import GroupShareBar from "@/components/common/GroupShareBar";
 import GroupFareSplitCard from "@/components/common/GroupFareSplitCard";
 import { buildOffersShareText } from "@/lib/shareItinerary";
@@ -35,6 +36,11 @@ import {
   QuoteRevisionRequest,
   loadQuoteRevisions,
 } from "@/lib/quoteRevisions";
+import {
+  QUOTE_SHORTLIST_EVENT,
+  loadShortlistedQuoteIds,
+  toggleShortlistedQuoteId,
+} from "@/lib/quoteShortlist";
 import {
   SHOWCASE_EVENT,
   isShowcaseModeEnabled,
@@ -56,12 +62,13 @@ export default function CabOffersView({
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [loading, setLoading] = useState(false);
   const [splitFare, setSplitFare] = useState(true);
-  const [activeFilter, setActiveFilter] = useState<"all" | "lowest" | "top_rated">("all");
+  const [activeFilter, setActiveFilter] = useState<"all" | "lowest" | "top_rated" | "shortlisted">("all");
   const [expandedDetailsId, setExpandedDetailsId] = useState<string | null>(null);
-  const [likedQuotes, setLikedQuotes] = useState<Record<string, boolean>>({});
+  const [shortlistedIds, setShortlistedIds] = useState<string[]>([]);
   const [selectedCompareIds, setSelectedCompareIds] = useState<string[]>([]);
   const [showCompareModal, setShowCompareModal] = useState(false);
   const [revisingQuote, setRevisingQuote] = useState<Quotation | null>(null);
+  const [reviewsQuote, setReviewsQuote] = useState<Quotation | null>(null);
   const [revisions, setRevisions] = useState<QuoteRevisionRequest[]>([]);
   const [revisionNotice, setRevisionNotice] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -71,6 +78,13 @@ export default function CabOffersView({
     syncRevisions();
     window.addEventListener(QUOTE_REVISIONS_EVENT, syncRevisions);
     return () => window.removeEventListener(QUOTE_REVISIONS_EVENT, syncRevisions);
+  }, []);
+
+  useEffect(() => {
+    const syncShortlist = () => setShortlistedIds(loadShortlistedQuoteIds());
+    syncShortlist();
+    window.addEventListener(QUOTE_SHORTLIST_EVENT, syncShortlist);
+    return () => window.removeEventListener(QUOTE_SHORTLIST_EVENT, syncShortlist);
   }, []);
 
   useEffect(() => {
@@ -162,11 +176,17 @@ export default function CabOffersView({
   const isTripConfirmed = tripStatus === "confirmed" || tripStatus === "completed";
   const isTripCancelled = tripStatus === "cancelled";
 
-  const filteredQuotations = [...availableQuotations].sort((a, b) => {
-    if (activeFilter === "lowest") return a.total_quote - b.total_quote;
-    if (activeFilter === "top_rated") return b.operator_rating - a.operator_rating;
-    return 0;
-  });
+  const shortlistedCount = availableQuotations.filter((q) =>
+    shortlistedIds.includes(q.id)
+  ).length;
+
+  const filteredQuotations = [...availableQuotations]
+    .filter((q) => (activeFilter === "shortlisted" ? shortlistedIds.includes(q.id) : true))
+    .sort((a, b) => {
+      if (activeFilter === "lowest") return a.total_quote - b.total_quote;
+      if (activeFilter === "top_rated") return b.operator_rating - a.operator_rating;
+      return 0;
+    });
 
   const lowestFare =
     availableQuotations.length > 0
@@ -177,7 +197,7 @@ export default function CabOffersView({
     (tripRequest.adults_count || 0) > 0 || (tripRequest.seniors_count || 0) > 0;
 
   const toggleLike = (quoteId: string) => {
-    setLikedQuotes((prev) => ({ ...prev, [quoteId]: !prev[quoteId] }));
+    setShortlistedIds(toggleShortlistedQuoteId(quoteId));
   };
 
   const toggleCompare = (quoteId: string) => {
@@ -290,6 +310,19 @@ export default function CabOffersView({
         >
           ★ Top Rated
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveFilter("shortlisted")}
+          className={`px-3.5 py-1.5 rounded-full font-medium transition-all shrink-0 inline-flex items-center gap-1 cursor-pointer ${
+            activeFilter === "shortlisted"
+              ? "bg-[#075E54] text-white shadow-xs font-semibold"
+              : "bg-white text-[#718096] border border-[#E5EAF0] hover:border-slate-300 hover:text-[#172B2A]"
+          }`}
+        >
+          <Heart className={`w-3 h-3 ${shortlistedCount > 0 ? "fill-rose-500 text-rose-500" : ""}`} />
+          <span>Shortlisted ({shortlistedCount})</span>
+        </button>
       </div>
 
       {/* Split Fare Toggle Bar */}
@@ -354,6 +387,25 @@ export default function CabOffersView({
               Request #{tripRequest.trip_code} is no longer accepting quotations.
             </p>
           </div>
+        ) : activeFilter === "shortlisted" ? (
+          <div className="bg-white rounded-2xl p-8 border border-[#E5EAF0] text-center space-y-3 shadow-xs">
+            <div className="w-12 h-12 mx-auto rounded-full bg-rose-50 flex items-center justify-center text-rose-500">
+              <Heart className="w-5 h-5" />
+            </div>
+            <h3 className="font-semibold text-[#172B2A] text-sm">
+              No Shortlisted Offers Yet
+            </h3>
+            <p className="text-xs text-[#718096] max-w-sm mx-auto leading-relaxed">
+              Tap the heart icon on any cab offer to save it to your shortlist across refreshes.
+            </p>
+            <button
+              type="button"
+              onClick={() => setActiveFilter("all")}
+              className="py-2 px-4 bg-[#075E54] hover:bg-[#064e46] text-white rounded-xl font-medium text-xs cursor-pointer"
+            >
+              Show All Offers
+            </button>
+          </div>
         ) : (
           <div className="bg-white rounded-2xl p-8 border border-[#E5EAF0] text-center space-y-3 shadow-xs">
             <div className="w-12 h-12 mx-auto rounded-full bg-[#DDF7ED] flex items-center justify-center text-[#075E54]">
@@ -372,7 +424,7 @@ export default function CabOffersView({
           {filteredQuotations.map((quote) => {
             const isExpanded = expandedDetailsId === quote.id;
             const perPerson = Math.round(quote.total_quote / paxCount);
-            const isLiked = !!likedQuotes[quote.id];
+            const isLiked = shortlistedIds.includes(quote.id);
             const vehicleImg = getVehicleImage(undefined, quote.vehicle_name);
 
             return (
@@ -415,16 +467,24 @@ export default function CabOffersView({
                     />
                   </button>
 
-                  {/* Bottom-right: Rating pill only when genuine rating exists */}
-                  {quote.operator_rating > 0 && (
-                    <div className="absolute bottom-3 right-3 bg-black/75 backdrop-blur-xs text-white text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-xs">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                      <span>{quote.operator_rating}</span>
-                      {quote.reviews_count > 0 && (
-                        <span className="text-white/80 font-normal">({quote.reviews_count})</span>
-                      )}
-                    </div>
-                  )}
+                  {/* Bottom-right: Rating pill (clickable to view real verified reviews) */}
+                  <button
+                    type="button"
+                    onClick={() => setReviewsQuote(quote)}
+                    className="absolute bottom-3 right-3 bg-black/75 hover:bg-black/90 backdrop-blur-xs text-white text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-xs transition-colors cursor-pointer"
+                  >
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    {quote.operator_rating > 0 ? (
+                      <>
+                        <span>{quote.operator_rating}</span>
+                        {quote.reviews_count > 0 && (
+                          <span className="text-white/80 font-normal">({quote.reviews_count})</span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-[11px] font-medium">Verified Reviews</span>
+                    )}
+                  </button>
                 </div>
 
                 {/* Card Content Body */}
@@ -764,6 +824,16 @@ export default function CabOffersView({
             setRevisionNotice(`Revision request sent to ${name}.`);
             window.setTimeout(() => setRevisionNotice(null), 4000);
           }}
+        />
+      )}
+
+      {/* Verified Post-Trip Reviews Modal */}
+      {reviewsQuote && (
+        <VerifiedReviewsModal
+          operatorId={reviewsQuote.operator_id}
+          operatorName={reviewsQuote.operator_name}
+          vehicleName={reviewsQuote.vehicle_name}
+          onClose={() => setReviewsQuote(null)}
         />
       )}
 
