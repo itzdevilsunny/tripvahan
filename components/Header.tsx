@@ -156,8 +156,19 @@ export default function Header({
             </nav>
           )}
 
-          {/* Right side controls: Admin Notification Bell, Settings, Auth / Profile */}
+          {/* Right side controls: List Your Fleet, Admin Notification Bell, Settings, Auth / Profile */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {currentRole !== "operator" && currentRole !== "admin" && (
+              <button
+                type="button"
+                onClick={() => setShowAuthModal(true)}
+                className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold text-[#075E54] hover:bg-[#DDF7ED]/70 border border-[#075E54]/20 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Car className="w-3 h-3" />
+                <span>List Your Fleet</span>
+              </button>
+            )}
+
             {/* Admin-Only Notification Bell */}
             {isAdminAccount && (
               <div className="relative">
