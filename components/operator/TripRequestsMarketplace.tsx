@@ -5,7 +5,6 @@ import {
   ShieldCheck,
   MapPin,
   Calendar,
-  Clock,
   Users,
   Luggage,
   Route,
@@ -13,11 +12,8 @@ import {
   Filter,
   CheckCircle2,
   Sparkles,
-  Car,
-  ChevronRight,
   Inbox,
   RefreshCw,
-  Info,
 } from "lucide-react";
 import { TripRequest } from "@/lib/types";
 import { dataService } from "@/lib/dataService";

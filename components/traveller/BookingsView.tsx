@@ -3,20 +3,14 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import {
-  CalendarCheck,
-  ShieldCheck,
   Car,
-  MapPin,
-  Lock,
   Phone,
   CheckCircle2,
-  Clock,
   ArrowRight,
   MessageCircle,
   AlertTriangle,
   XCircle,
   FileText,
-  Calendar,
   RotateCcw,
   BookmarkCheck,
   Trash2,

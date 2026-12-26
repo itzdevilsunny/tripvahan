@@ -7,13 +7,8 @@ import {
   Car,
   CheckCircle2,
   AlertCircle,
-  HelpCircle,
   ShieldCheck,
   Send,
-  Save,
-  Check,
-  Fuel,
-  Info,
 } from "lucide-react";
 import { Quotation, TripRequest, Vehicle } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
