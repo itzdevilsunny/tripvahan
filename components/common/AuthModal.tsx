@@ -52,7 +52,17 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [showResendConfirmation, setShowResendConfirmation] = useState(false);
   const [resending, setResending] = useState(false);
+  const [emailCooldownSec, setEmailCooldownSec] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+
+  // Cooldown timer so users don't accidentally burn Supabase's hourly email quota by double-clicking
+  useEffect(() => {
+    if (emailCooldownSec <= 0) return;
+    const t = setInterval(() => {
+      setEmailCooldownSec((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [emailCooldownSec]);
 
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -115,16 +125,22 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
           setErrorMsg("Please enter your registered email address.");
           return;
         }
+        if (emailCooldownSec > 0) {
+          setErrorMsg(`Please wait ${emailCooldownSec}s before requesting another reset email.`);
+          return;
+        }
         const res = await resetPasswordForEmail(email);
         if (res.error) {
           const isRateLimit = /rate limit/i.test(res.error);
+          if (isRateLimit) setEmailCooldownSec(60);
           setErrorMsg(
             isRateLimit
-              ? "Email rate limit reached. Please wait a while before requesting another reset link."
+              ? "Our email service reached its hourly limit (Supabase free tier allows only a few emails/hour). Please wait ~1 hour before retrying, or sign in with your password if you remember it."
               : res.error
           );
         } else {
-          const msg = "If an account exists for this email, a password reset link has been sent.";
+          setEmailCooldownSec(60);
+          const msg = "If an account exists for this email, a password reset link has been sent. Please check your inbox and spam folder.";
           setSuccessMsg(msg);
           showToast("Password reset link requested", "info");
         }
@@ -209,13 +225,21 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
       setErrorMsg("Enter your email address first.");
       return;
     }
+    if (emailCooldownSec > 0) return;
     setResending(true);
     setErrorMsg(null);
     const res = await resendConfirmationEmail(email);
     setResending(false);
     if (res.error) {
-      setErrorMsg(res.error);
+      const isRateLimit = /rate limit/i.test(res.error);
+      if (isRateLimit) setEmailCooldownSec(60);
+      setErrorMsg(
+        isRateLimit
+          ? "Our email service reached its hourly limit. Please wait ~1 hour before resending confirmation."
+          : res.error
+      );
     } else {
+      setEmailCooldownSec(60);
       setSuccessMsg("Confirmation email resent! Please check your inbox and spam folder.");
       showToast("Confirmation email resent", "success");
     }
@@ -583,16 +607,20 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                   <button
                     type="button"
                     onClick={handleResendConfirmation}
-                    disabled={resending}
+                    disabled={resending || emailCooldownSec > 0}
                     className="w-full py-2 px-3 rounded-xl bg-[#F0FAF6] hover:bg-[#DDF7ED] border border-[#075E54]/25 text-[#075E54] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
                   >
-                    {resending ? "Resending..." : "Resend Confirmation Email"}
+                    {resending
+                      ? "Resending..."
+                      : emailCooldownSec > 0
+                      ? `Resend available in ${emailCooldownSec}s`
+                      : "Resend Confirmation Email"}
                   </button>
                 )}
 
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || (mode === "forgot" && emailCooldownSec > 0)}
                   className="w-full py-2.5 px-4 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white font-medium text-xs sm:text-sm shadow-xs flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
                 >
                   {submitting ? (
@@ -605,7 +633,11 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                   ) : mode === "forgot" ? (
                     <>
                       <KeyRound className="w-4 h-4" />
-                      <span>Send Reset Link</span>
+                      <span>
+                        {emailCooldownSec > 0
+                          ? `Wait ${emailCooldownSec}s to resend`
+                          : "Send Reset Link"}
+                      </span>
                     </>
                   ) : (
                     <>
