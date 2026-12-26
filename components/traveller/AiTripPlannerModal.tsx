@@ -212,10 +212,10 @@ function renderFormattedLine(line: string, key: number) {
   // Simple safe **bold** renderer (no dangerouslySetInnerHTML)
   const parts = line.split(/(\*\*[^*]+\*\*)/g);
   return (
-    <p key={key} className="leading-relaxed text-[#1E293B]">
+    <p key={key} className="leading-relaxed text-[#E9EDEF]">
       {parts.map((part, idx) =>
         part.startsWith("**") && part.endsWith("**") ? (
-          <strong key={idx} className="font-semibold text-[#0F172A]">
+          <strong key={idx} className="font-semibold text-white">
             {part.slice(2, -2)}
           </strong>
         ) : (
@@ -258,6 +258,58 @@ export default function AiTripPlannerModal({
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const recognitionRef = useRef<any>(null);
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
+  const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
+  const handleDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest("button, select, input, a")) return;
+    const panel = panelRef.current;
+    if (!panel || window.innerWidth < 640) return;
+    const rect = panel.getBoundingClientRect();
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: rect.left,
+      origY: rect.top,
+      width: rect.width,
+      height: rect.height,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handleDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const nextX = d.origX + (e.clientX - d.startX);
+    const nextY = d.origY + (e.clientY - d.startY);
+    const maxX = Math.max(8, window.innerWidth - d.width - 8);
+    const maxY = Math.max(8, window.innerHeight - d.height - 8);
+    setDragPos({
+      x: Math.min(Math.max(8, nextX), maxX),
+      y: Math.min(Math.max(8, nextY), maxY),
+    });
+  };
+
+  const handleDragEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current && dragRef.current.pointerId === e.pointerId) {
+      dragRef.current = null;
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore release error
+      }
+    }
+  };
 
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -523,392 +575,389 @@ export default function AiTripPlannerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
-      onClick={onClose}
+      ref={panelRef}
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="tripvahan-desk-title"
+      style={
+        dragPos
+          ? { left: `${dragPos.x}px`, top: `${dragPos.y}px`, right: "auto", bottom: "auto" }
+          : undefined
+      }
+      className="fixed z-50 bottom-0 right-0 sm:bottom-5 sm:right-5 w-full sm:w-[400px] h-[85vh] sm:h-[580px] sm:max-h-[calc(100vh-40px)] bg-[#0B141A] rounded-t-3xl sm:rounded-2xl flex flex-col overflow-hidden shadow-2xl border border-[#2A3942]"
     >
+      {/* Draggable Matte Dark Header — Tripvahan Brand Logo */}
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tripvahan-desk-title"
-        onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-t-3xl sm:rounded-2xl max-w-2xl w-full h-[88vh] sm:h-[640px] sm:max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-[#E2E8F0]"
+        onPointerDown={handleDragStart}
+        onPointerMove={handleDragMove}
+        onPointerUp={handleDragEnd}
+        onPointerCancel={handleDragEnd}
+        title="Drag header to move window"
+        className="bg-[#202C33] text-[#E9EDEF] px-3.5 py-3 flex items-center justify-between gap-2.5 shrink-0 border-b border-[#2A3942] sm:cursor-grab sm:active:cursor-grabbing select-none"
       >
-        {/* Clean Branded Header — Tripvahan Logo (Zero sparkles, zero neon glow) */}
-        <div className="bg-[#075E54] text-white px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 shrink-0 border-b border-[#064e46]">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-white text-[#075E54] flex items-center justify-center shrink-0 shadow-xs">
-              <Car className="w-5 h-5 stroke-[2.2]" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2
-                  id="tripvahan-desk-title"
-                  className="text-sm sm:text-[15px] font-bold tracking-tight truncate text-white"
-                >
-                  Tripvahan Desk
-                </h2>
-                <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/15 text-emerald-50">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" />
-                  Online
-                </span>
-              </div>
-              <p className="text-[11px] text-emerald-100/90 truncate">
-                Travel planner &amp; support · English · हिंदी · Hinglish
-              </p>
-            </div>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-full bg-[#075E54] text-white flex items-center justify-center shrink-0">
+            <Car className="w-4 h-4 stroke-[2.2]" />
           </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <label className="sr-only" htmlFor="assistant-lang-select">
-              Language
-            </label>
-            <div className="relative flex items-center bg-white/12 hover:bg-white/20 rounded-lg px-2 py-1 text-[11px] font-medium text-white transition-colors">
-              <Globe className="w-3 h-3 mr-1 shrink-0 text-emerald-100" />
-              <select
-                id="assistant-lang-select"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value as AssistantLanguage)}
-                className="bg-transparent text-white text-[11px] font-semibold focus:outline-none cursor-pointer pr-1"
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <h2
+                id="tripvahan-desk-title"
+                className="text-sm font-semibold tracking-tight truncate text-[#E9EDEF]"
               >
-                {LANGUAGE_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id} className="text-slate-900 bg-white">
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                Tripvahan Desk
+              </h2>
+              <span className="w-2 h-2 rounded-full bg-[#00A884] shrink-0" title="Online" />
             </div>
-            <button
-              type="button"
-              onClick={handleResetChat}
-              title="New conversation"
-              aria-label="New conversation"
-              className="px-2 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 text-[11px] font-medium text-white flex items-center gap-1 cursor-pointer transition-colors"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">New</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close modal"
-              className="w-8 h-8 rounded-full bg-white/12 hover:bg-white/22 flex items-center justify-center text-white cursor-pointer transition-colors"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <p className="text-[10px] text-[#8696A0] truncate">
+              EN · हिंदी · Hinglish · Drag to move
+            </p>
           </div>
         </div>
 
-        {/* Clean Topic Shortcuts */}
-        {messages.length <= 1 && (
-          <div className="px-4 py-2.5 bg-white border-b border-[#E5EAF0] flex items-center gap-2 overflow-x-auto shrink-0">
-            {STARTER_PROMPTS_BY_LANG[language].map((chip) => (
-              <button
-                key={chip.label}
-                type="button"
-                onClick={() => sendMessage(chip.text)}
-                disabled={loading}
-                className="text-[11px] font-medium px-3 py-1.5 rounded-full bg-[#F6F7F9] border border-[#E5EAF0] text-[#172B2A] hover:bg-[#DDF7ED]/60 hover:border-[#075E54]/40 hover:text-[#075E54] shrink-0 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                {chip.label}
-              </button>
-            ))}
+        <div className="flex items-center gap-1 shrink-0">
+          <label className="sr-only" htmlFor="assistant-lang-select">
+            Language
+          </label>
+          <div className="relative flex items-center bg-[#2A3942] hover:bg-[#374751] rounded-lg px-2 py-1 text-[11px] font-medium text-[#E9EDEF] transition-colors">
+            <Globe className="w-3 h-3 mr-1 shrink-0 text-[#00A884]" />
+            <select
+              id="assistant-lang-select"
+              value={language}
+              onChange={(e) => setLanguage(e.target.value as AssistantLanguage)}
+              className="bg-transparent text-[#E9EDEF] text-[11px] font-semibold focus:outline-none cursor-pointer pr-0.5"
+            >
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id} className="text-[#E9EDEF] bg-[#202C33]">
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
-        )}
+          <button
+            type="button"
+            onClick={handleResetChat}
+            title="New conversation"
+            aria-label="New conversation"
+            className="w-7 h-7 rounded-lg bg-[#2A3942] hover:bg-[#374751] text-[#AEBAC1] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="w-7 h-7 rounded-full hover:bg-[#2A3942] flex items-center justify-center text-[#AEBAC1] hover:text-white cursor-pointer transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
 
-        {/* Clean Travel Desk Chat Area (WhatsApp/Intercom-style template) */}
-        <div
-          className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#F1F5F4]"
-          style={{
-            backgroundImage:
-              "radial-gradient(rgba(7, 94, 84, 0.045) 1px, transparent 1px)",
-            backgroundSize: "18px 18px",
-          }}
-        >
-          {messages.map((msg) => {
-            const isUser = msg.role === "user";
-            return (
-              <div
-                key={msg.id}
-                className={`flex items-start gap-2.5 ${isUser ? "justify-end" : "justify-start"}`}
-              >
-                {!isUser && (
-                  <div className="w-7 h-7 rounded-lg bg-[#075E54] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
-                    <Car className="w-3.5 h-3.5" />
-                  </div>
-                )}
+      {/* Topic Shortcuts */}
+      {messages.length <= 1 && (
+        <div className="px-3 py-2 bg-[#111B21] border-b border-[#222D34] flex items-center gap-1.5 overflow-x-auto shrink-0">
+          {STARTER_PROMPTS_BY_LANG[language].map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              onClick={() => sendMessage(chip.text)}
+              disabled={loading}
+              className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#202C33] border border-[#2A3942] text-[#D1D7DB] hover:bg-[#005C4B] hover:border-[#00A884]/50 hover:text-white shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+      )}
 
-                <div className={`max-w-[86%] space-y-2 ${isUser ? "items-end" : "items-start"}`}>
-                  <div
-                    className={`rounded-2xl px-3.5 py-2.5 text-xs space-y-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ${
-                      isUser
-                        ? "bg-[#075E54] text-white rounded-tr-sm"
-                        : "bg-white border border-[#E2E8F0] text-[#1E293B] rounded-tl-sm"
-                    }`}
-                  >
-                    {!isUser && msg.engine && (
-                      <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-[#075E54] pb-1 border-b border-slate-100">
-                        <span>{engineBadgeLabel(msg.engine)}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleSpeakMessage(msg)}
-                          aria-label={speakingMsgId === msg.id ? "Stop voice playback" : "Read response aloud"}
-                          title={speakingMsgId === msg.id ? "Stop speaking" : "Listen"}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#F1F5F4] hover:bg-[#DDF7ED] text-[#075E54] cursor-pointer transition-colors"
-                        >
-                          {speakingMsgId === msg.id ? (
-                            <>
-                              <VolumeX className="w-3 h-3 text-red-600" />
-                              <span className="text-red-600">Stop</span>
-                            </>
-                          ) : (
-                            <>
-                              <Volume2 className="w-3 h-3" />
-                              <span>Listen</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    )}
-                    {isUser ? (
-                      <p className="leading-relaxed">{msg.content}</p>
-                    ) : (
-                      msg.content.split("\n").map((line, i) =>
-                        line.trim() ? renderFormattedLine(line, i) : <div key={i} className="h-1" />
-                      )
-                    )}
-                  </div>
+      {/* Matte Dark Chat Area */}
+      <div
+        className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-[#0B141A]"
+        style={{
+          backgroundImage:
+            "radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px)",
+          backgroundSize: "16px 16px",
+        }}
+      >
+        {messages.map((msg) => {
+          const isUser = msg.role === "user";
+          return (
+            <div
+              key={msg.id}
+              className={`flex items-start gap-2 ${isUser ? "justify-end" : "justify-start"}`}
+            >
+              {!isUser && (
+                <div className="w-6 h-6 rounded-full bg-[#075E54] text-white flex items-center justify-center shrink-0 mt-0.5">
+                  <Car className="w-3 h-3" />
+                </div>
+              )}
 
-                  {/* Inline Draft Trip Card */}
-                  {!isUser && msg.draft_plan && (
-                    <div className="bg-white rounded-2xl border border-[#075E54]/25 p-3.5 shadow-xs space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold text-[#075E54] flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5" />
-                          Trip Draft Ready
-                        </span>
-                        <span className="text-[10px] font-semibold bg-[#DDF7ED] text-[#075E54] px-2 py-0.5 rounded-full">
-                          {msg.draft_plan.duration}
-                        </span>
-                      </div>
-                      <div className="text-xs text-[#0F172A] font-semibold">
-                        {msg.draft_plan.origin} → {msg.draft_plan.destination}
-                        {msg.draft_plan.stops.length > 0 && (
-                          <span className="block text-[11px] font-normal text-[#64748B] mt-0.5">
-                            Stops: {msg.draft_plan.stops.join(" → ")}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap gap-2 text-[11px] text-[#475569]">
-                        <span>{msg.draft_plan.travellers_count} pax</span>
-                        <span>·</span>
-                        <span>{msg.draft_plan.luggage_bags} bags</span>
-                        <span>·</span>
-                        <span>~{msg.draft_plan.distance_km} km</span>
-                        <span>·</span>
-                        <span className="font-semibold text-[#075E54]">
-                          {msg.draft_plan.matched_vehicle_class}
-                        </span>
-                      </div>
+              <div className={`max-w-[85%] space-y-2 ${isUser ? "items-end" : "items-start"}`}>
+                <div
+                  className={`rounded-2xl px-3 py-2 text-xs space-y-1 shadow-xs ${
+                    isUser
+                      ? "bg-[#005C4B] text-[#E9EDEF] rounded-tr-sm"
+                      : "bg-[#202C33] border border-[#2A3942] text-[#E9EDEF] rounded-tl-sm"
+                  }`}
+                >
+                  {!isUser && msg.engine && (
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-medium text-[#00A884] pb-0.5">
+                      <span>{engineBadgeLabel(msg.engine)}</span>
                       <button
                         type="button"
-                        onClick={() => handleApplyDraft(msg.draft_plan!)}
-                        className="w-full py-2.5 px-3 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        onClick={() => handleSpeakMessage(msg)}
+                        aria-label={speakingMsgId === msg.id ? "Stop voice playback" : "Read response aloud"}
+                        title={speakingMsgId === msg.id ? "Stop speaking" : "Listen"}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#2A3942] hover:bg-[#374751] text-[#D1D7DB] cursor-pointer transition-colors"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Use This Trip Plan</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
+                        {speakingMsgId === msg.id ? (
+                          <>
+                            <VolumeX className="w-3 h-3 text-rose-400" />
+                            <span className="text-rose-400">Stop</span>
+                          </>
+                        ) : (
+                          <>
+                            <Volume2 className="w-3 h-3 text-[#00A884]" />
+                            <span>Listen</span>
+                          </>
+                        )}
                       </button>
                     </div>
                   )}
-
-                  {/* Clean Cab Recommendation */}
-                  {!isUser && msg.fleet_comparison && msg.fleet_comparison.length > 0 && (() => {
-                    const showAll = Boolean(expandedFleetIds[msg.id]);
-                    const visibleOpts = showAll
-                      ? msg.fleet_comparison
-                      : [msg.fleet_comparison.find((f) => f.recommended) || msg.fleet_comparison[0]];
-                    const otherCount = msg.fleet_comparison.length - 1;
-                    return (
-                      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-3 shadow-xs space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="text-[11px] font-bold text-[#0F172A] flex items-center gap-1.5">
-                            <IndianRupee className="w-3.5 h-3.5 text-[#075E54]" />
-                            <span>{showAll ? "All Cab Options" : "Recommended Cab"}</span>
-                          </div>
-                          {otherCount > 0 && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedFleetIds((prev) => ({ ...prev, [msg.id]: !showAll }))
-                              }
-                              className="text-[10px] font-semibold text-[#075E54] hover:underline cursor-pointer"
-                            >
-                              {showAll ? "Show best only" : `Compare all ${msg.fleet_comparison.length}`}
-                            </button>
-                          )}
-                        </div>
-                        <div className="space-y-1.5">
-                          {visibleOpts.map((opt) => (
-                            <div
-                              key={opt.tier}
-                              className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${
-                                opt.recommended
-                                  ? "bg-[#F0FAF6] border-[#075E54]/30"
-                                  : "bg-[#F8FAFC] border-[#E2E8F0]"
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-1.5 font-semibold text-[#0F172A]">
-                                  <Car className="w-3.5 h-3.5 text-[#075E54]" />
-                                  <span>{opt.short_label}</span>
-                                  {opt.recommended && (
-                                    <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[#075E54] text-white">
-                                      Best Match
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="text-right">
-                                  <span className="font-bold text-[#075E54]">
-                                    ₹{opt.total_estimate.toLocaleString("en-IN")}
-                                  </span>
-                                  <span className="text-[10px] text-[#64748B] ml-1">
-                                    (₹{opt.per_person.toLocaleString("en-IN")}/pax)
-                                  </span>
-                                </div>
-                              </div>
-                              <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-[#64748B]">
-                                <span>
-                                  Up to {opt.max_pax} seats · {opt.max_bags} bags · ₹{opt.rate_per_km}/km
-                                </span>
-                                {opt.within_budget !== null && (
-                                  <span
-                                    className={`font-semibold px-1.5 py-0.5 rounded-full ${
-                                      opt.within_budget
-                                        ? "bg-[#DDF7ED] text-[#075E54]"
-                                        : "bg-amber-100 text-amber-800"
-                                    }`}
-                                  >
-                                    {opt.within_budget ? "Within Budget" : "Over Budget"}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  {/* Inline Quick Navigation Actions */}
-                  {!isUser && msg.quick_actions && msg.quick_actions.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {msg.quick_actions.map((action) => (
-                        <button
-                          key={`${msg.id}-${action.tab}-${action.label}`}
-                          type="button"
-                          onClick={() => handleJump(action.tab)}
-                          className="text-[11px] font-semibold px-3 py-1 rounded-full bg-white border border-[#E2E8F0] text-[#075E54] hover:bg-[#DDF7ED]/70 hover:border-[#075E54]/30 flex items-center gap-1 cursor-pointer transition-colors"
-                        >
-                          <Compass className="w-3 h-3" />
-                          <span>{action.label}</span>
-                        </button>
-                      ))}
-                    </div>
+                  {isUser ? (
+                    <p className="leading-relaxed">{msg.content}</p>
+                  ) : (
+                    msg.content.split("\n").map((line, i) =>
+                      line.trim() ? renderFormattedLine(line, i) : <div key={i} className="h-1" />
+                    )
                   )}
                 </div>
 
-                {isUser && (
-                  <div className="w-7 h-7 rounded-lg bg-slate-200 text-[#172B2A] flex items-center justify-center shrink-0 mt-0.5">
-                    <User className="w-3.5 h-3.5" />
+                {/* Inline Draft Trip Card */}
+                {!isUser && msg.draft_plan && (
+                  <div className="bg-[#202C33] rounded-2xl border border-[#00A884]/35 p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[#00A884] flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5" />
+                        Trip Draft Ready
+                      </span>
+                      <span className="text-[10px] font-medium bg-[#005C4B] text-[#E9EDEF] px-2 py-0.5 rounded-full">
+                        {msg.draft_plan.duration}
+                      </span>
+                    </div>
+                    <div className="text-xs text-white font-semibold">
+                      {msg.draft_plan.origin} → {msg.draft_plan.destination}
+                      {msg.draft_plan.stops.length > 0 && (
+                        <span className="block text-[11px] font-normal text-[#8696A0] mt-0.5">
+                          Stops: {msg.draft_plan.stops.join(" → ")}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 text-[11px] text-[#AEBAC1]">
+                      <span>{msg.draft_plan.travellers_count} pax</span>
+                      <span>·</span>
+                      <span>{msg.draft_plan.luggage_bags} bags</span>
+                      <span>·</span>
+                      <span>~{msg.draft_plan.distance_km} km</span>
+                      <span>·</span>
+                      <span className="font-semibold text-[#00A884]">
+                        {msg.draft_plan.matched_vehicle_class}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleApplyDraft(msg.draft_plan!)}
+                      className="w-full py-2 px-3 rounded-xl bg-[#00A884] hover:bg-[#029676] text-[#0B141A] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Use This Trip Plan</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                {/* Clean Cab Recommendation */}
+                {!isUser && msg.fleet_comparison && msg.fleet_comparison.length > 0 && (() => {
+                  const showAll = Boolean(expandedFleetIds[msg.id]);
+                  const visibleOpts = showAll
+                    ? msg.fleet_comparison
+                    : [msg.fleet_comparison.find((f) => f.recommended) || msg.fleet_comparison[0]];
+                  const otherCount = msg.fleet_comparison.length - 1;
+                  return (
+                    <div className="bg-[#202C33] rounded-2xl border border-[#2A3942] p-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-[11px] font-semibold text-[#E9EDEF] flex items-center gap-1.5">
+                          <IndianRupee className="w-3.5 h-3.5 text-[#00A884]" />
+                          <span>{showAll ? "All Cab Options" : "Recommended Cab"}</span>
+                        </div>
+                        {otherCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedFleetIds((prev) => ({ ...prev, [msg.id]: !showAll }))
+                            }
+                            className="text-[10px] font-semibold text-[#00A884] hover:underline cursor-pointer"
+                          >
+                            {showAll ? "Best only" : `All ${msg.fleet_comparison.length}`}
+                          </button>
+                        )}
+                      </div>
+                      <div className="space-y-1.5">
+                        {visibleOpts.map((opt) => (
+                          <div
+                            key={opt.tier}
+                            className={`p-2 rounded-xl border text-[11px] space-y-1 ${
+                              opt.recommended
+                                ? "bg-[#005C4B]/40 border-[#00A884]/40"
+                                : "bg-[#111B21] border-[#2A3942]"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 font-semibold text-white">
+                                <Car className="w-3.5 h-3.5 text-[#00A884]" />
+                                <span>{opt.short_label}</span>
+                              </div>
+                              <div className="text-right">
+                                <span className="font-bold text-[#00A884]">
+                                  ₹{opt.total_estimate.toLocaleString("en-IN")}
+                                </span>
+                                <span className="text-[10px] text-[#8696A0] ml-1">
+                                  (₹{opt.per_person.toLocaleString("en-IN")}/p)
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-[#8696A0]">
+                              <span>
+                                {opt.max_pax} seats · {opt.max_bags} bags · ₹{opt.rate_per_km}/km
+                              </span>
+                              {opt.within_budget !== null && (
+                                <span
+                                  className={`font-semibold px-1.5 py-0.5 rounded-full ${
+                                    opt.within_budget
+                                      ? "bg-[#005C4B] text-[#E9EDEF]"
+                                      : "bg-amber-900/60 text-amber-200"
+                                  }`}
+                                >
+                                  {opt.within_budget ? "Within Budget" : "Over Budget"}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Inline Quick Navigation Actions */}
+                {!isUser && msg.quick_actions && msg.quick_actions.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {msg.quick_actions.map((action) => (
+                      <button
+                        key={`${msg.id}-${action.tab}-${action.label}`}
+                        type="button"
+                        onClick={() => handleJump(action.tab)}
+                        className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#202C33] border border-[#2A3942] text-[#00A884] hover:bg-[#005C4B] hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <Compass className="w-3 h-3" />
+                        <span>{action.label}</span>
+                      </button>
+                    ))}
                   </div>
                 )}
               </div>
-            );
-          })}
 
-          {loading && (
-            <div className="flex items-center gap-2 text-xs text-[#64748B]">
-              <div className="w-7 h-7 rounded-lg bg-[#075E54] text-white flex items-center justify-center">
-                <Car className="w-3.5 h-3.5" />
-              </div>
-              <span className="bg-white border border-[#E2E8F0] px-3 py-2 rounded-2xl shadow-xs">
-                Checking routes &amp; partner rates...
-              </span>
+              {isUser && (
+                <div className="w-6 h-6 rounded-full bg-[#2A3942] text-[#E9EDEF] flex items-center justify-center shrink-0 mt-0.5">
+                  <User className="w-3 h-3" />
+                </div>
+              )}
             </div>
-          )}
+          );
+        })}
 
-          {errorMsg && (
-            <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMsg}</span>
+        {loading && (
+          <div className="flex items-center gap-2 text-xs text-[#8696A0]">
+            <div className="w-6 h-6 rounded-full bg-[#075E54] text-white flex items-center justify-center">
+              <Car className="w-3 h-3" />
             </div>
-          )}
+            <span className="bg-[#202C33] border border-[#2A3942] px-3 py-1.5 rounded-2xl">
+              Checking routes &amp; rates...
+            </span>
+          </div>
+        )}
 
-          <div ref={scrollEndRef} />
-        </div>
+        {errorMsg && (
+          <div className="p-2.5 rounded-xl bg-red-950/70 border border-red-700/60 text-xs text-red-200 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
 
-        {/* Clean Composer Footer */}
-        <div className="bg-white border-t border-[#E5EAF0] shrink-0">
-          {voiceNote && (
-            <div className="px-4 pt-2 text-[11px] font-medium text-[#075E54] flex items-center justify-between gap-2">
-              <span className={isListening ? "animate-pulse" : ""}>{voiceNote}</span>
-              <button
-                type="button"
-                onClick={() => setVoiceNote(null)}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                aria-label="Dismiss voice note"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </div>
-          )}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              stopListening();
-              sendMessage();
-            }}
-            className="p-3 flex items-center gap-2"
-          >
+        <div ref={scrollEndRef} />
+      </div>
+
+      {/* Matte Dark Composer */}
+      <div className="bg-[#202C33] border-t border-[#2A3942] shrink-0">
+        {voiceNote && (
+          <div className="px-3.5 pt-2 text-[11px] font-medium text-[#00A884] flex items-center justify-between gap-2">
+            <span className={isListening ? "animate-pulse" : ""}>{voiceNote}</span>
             <button
               type="button"
-              onClick={handleToggleVoiceInput}
-              disabled={loading}
-              aria-label={isListening ? "Stop voice input" : "Start voice input"}
-              title={isListening ? "Stop listening" : "Speak in English, Hindi, or Hinglish"}
-              className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-all cursor-pointer disabled:opacity-50 ${
-                isListening
-                  ? "bg-red-600 border-red-600 text-white animate-pulse"
-                  : "bg-[#F6F7F9] border-[#E2E8F0] text-[#075E54] hover:bg-[#DDF7ED]/70"
-              }`}
+              onClick={() => setVoiceNote(null)}
+              className="text-[#8696A0] hover:text-white cursor-pointer"
+              aria-label="Dismiss voice note"
             >
-              {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              <X className="w-3 h-3" />
             </button>
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={
-                language === "hi"
-                  ? "बोलें या लिखें — ट्रिप प्लान, किराया या ऐप मदद..."
-                  : language === "hinglish"
-                  ? "Bolo ya likho — trip plan, kiraya ya app help..."
-                  : "Type or speak in English, हिंदी, or Hinglish..."
-              }
-              maxLength={1000}
-              className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F6F7F9] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:bg-white focus:border-[#075E54]"
-            />
-            <button
-              type="submit"
-              disabled={loading || !input.trim()}
-              aria-label="Send message"
-              className="px-4 py-2.5 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white font-semibold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-45 transition-colors"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Send</span>
-            </button>
-          </form>
-        </div>
+          </div>
+        )}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            stopListening();
+            sendMessage();
+          }}
+          className="p-2.5 flex items-center gap-2"
+        >
+          <button
+            type="button"
+            onClick={handleToggleVoiceInput}
+            disabled={loading}
+            aria-label={isListening ? "Stop voice input" : "Start voice input"}
+            title={isListening ? "Stop listening" : "Speak in English, Hindi, or Hinglish"}
+            className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-all cursor-pointer disabled:opacity-50 ${
+              isListening
+                ? "bg-rose-600 text-white animate-pulse"
+                : "bg-[#2A3942] text-[#AEBAC1] hover:text-[#00A884]"
+            }`}
+          >
+            {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+          </button>
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder={
+              language === "hi"
+                ? "बोलें या लिखें..."
+                : language === "hinglish"
+                ? "Bolo ya likho..."
+                : "Type a message..."
+            }
+            maxLength={1000}
+            className="flex-1 text-xs px-3.5 py-2.5 rounded-full bg-[#2A3942] text-[#E9EDEF] placeholder:text-[#8696A0] focus:outline-none focus:ring-1 focus:ring-[#00A884]"
+          />
+          <button
+            type="submit"
+            disabled={loading || !input.trim()}
+            aria-label="Send message"
+            className="w-9 h-9 rounded-full bg-[#00A884] hover:bg-[#029676] text-[#0B141A] flex items-center justify-center cursor-pointer disabled:opacity-40 transition-colors shrink-0"
+          >
+            <Send className="w-4 h-4" />
+          </button>
+        </form>
       </div>
     </div>
   );
