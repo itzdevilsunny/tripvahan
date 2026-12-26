@@ -20,6 +20,8 @@ import {
   Globe,
   Maximize2,
   Minimize2,
+  Copy,
+  Check,
 } from "lucide-react";
 import type {
   AiEngine,
@@ -241,6 +243,15 @@ const INITIAL_WELCOME: ChatMessage = {
   ],
 };
 
+const DESK_HISTORY_KEY = "tripvahan_desk_history_v1";
+
+const FOLLOW_UP_CHIPS: Record<AssistantLanguage, string[]> = {
+  auto: ["Compare SUV vs Tempo", "How does 250 km/day limit work?", "How to add live pickup address?"],
+  en: ["Compare SUV vs Tempo", "Explain 20% advance & balance", "How does OTP Trip Sheet work?"],
+  hi: ["SUV और Tempo की तुलना करें", "250 किमी/दिन नियम क्या है?", "सुरक्षा और SOS कैसे काम करता है?"],
+  hinglish: ["SUV ya Tempo kaunsi best hai?", "20% advance aur OTP kaise?", "Saved address kaise add kare?"],
+};
+
 export default function AiTripPlannerModal({
   isOpen,
   onClose,
@@ -258,7 +269,41 @@ export default function AiTripPlannerModal({
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [expandedFleetIds, setExpandedFleetIds] = useState<Record<string, boolean>>({});
   const [isExpanded, setIsExpanded] = useState(false);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
+
+  // #1 Restore persisted conversation history on mount
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(DESK_HISTORY_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        setMessages(parsed.slice(-30));
+      }
+    } catch {
+      // ignore corrupted history
+    }
+  }, []);
+
+  // #1 Persist conversation history whenever messages update
+  useEffect(() => {
+    try {
+      if (messages.length > 1) {
+        window.localStorage.setItem(DESK_HISTORY_KEY, JSON.stringify(messages.slice(-30)));
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [messages]);
+
+  const handleCopyReply = (msg: ChatMessage) => {
+    const clean = msg.content.replace(/\*\*/g, "").trim();
+    if (!clean) return;
+    navigator.clipboard?.writeText(clean).catch(() => {});
+    setCopiedMsgId(msg.id);
+    setTimeout(() => setCopiedMsgId((prev) => (prev === msg.id ? null : prev)), 2000);
+  };
   const recognitionRef = useRef<any>(null);
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
@@ -384,6 +429,11 @@ export default function AiTripPlannerModal({
     setInput("");
     setErrorMsg(null);
     setVoiceNote(null);
+    try {
+      window.localStorage.removeItem(DESK_HISTORY_KEY);
+    } catch {
+      // ignore storage errors
+    }
   };
 
   const handleToggleVoiceInput = () => {
@@ -732,25 +782,46 @@ export default function AiTripPlannerModal({
                   {!isUser && msg.engine && (
                     <div className="flex items-center justify-between gap-2 text-[10px] font-medium text-[#00A884] pb-0.5">
                       <span>{engineBadgeLabel(msg.engine)}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleSpeakMessage(msg)}
-                        aria-label={speakingMsgId === msg.id ? "Stop voice playback" : "Read response aloud"}
-                        title={speakingMsgId === msg.id ? "Stop speaking" : "Listen"}
-                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#2A3942] hover:bg-[#374751] text-[#D1D7DB] cursor-pointer transition-colors"
-                      >
-                        {speakingMsgId === msg.id ? (
-                          <>
-                            <VolumeX className="w-3 h-3 text-rose-400" />
-                            <span className="text-rose-400">Stop</span>
-                          </>
-                        ) : (
-                          <>
-                            <Volume2 className="w-3 h-3 text-[#00A884]" />
-                            <span>Listen</span>
-                          </>
-                        )}
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyReply(msg)}
+                          aria-label="Copy message"
+                          title="Copy reply"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#2A3942] hover:bg-[#374751] text-[#D1D7DB] cursor-pointer transition-colors"
+                        >
+                          {copiedMsgId === msg.id ? (
+                            <>
+                              <Check className="w-3 h-3 text-[#00A884]" />
+                              <span className="text-[#00A884]">Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3 text-[#AEBAC1]" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSpeakMessage(msg)}
+                          aria-label={speakingMsgId === msg.id ? "Stop voice playback" : "Read response aloud"}
+                          title={speakingMsgId === msg.id ? "Stop speaking" : "Listen"}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#2A3942] hover:bg-[#374751] text-[#D1D7DB] cursor-pointer transition-colors"
+                        >
+                          {speakingMsgId === msg.id ? (
+                            <>
+                              <VolumeX className="w-3 h-3 text-rose-400" />
+                              <span className="text-rose-400">Stop</span>
+                            </>
+                          ) : (
+                            <>
+                              <Volume2 className="w-3 h-3 text-[#00A884]" />
+                              <span>Listen</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
                   )}
                   {isUser ? (
@@ -905,14 +976,33 @@ export default function AiTripPlannerModal({
           );
         })}
 
+        {/* #3 Animated Typing Dots Indicator */}
         {loading && (
           <div className="flex items-center gap-2 text-xs text-[#8696A0]">
             <div className="w-6 h-6 rounded-full bg-[#075E54] text-white flex items-center justify-center">
               <Car className="w-3 h-3" />
             </div>
-            <span className="bg-[#202C33] border border-[#2A3942] px-3 py-1.5 rounded-2xl">
-              Checking routes &amp; rates...
+            <span className="bg-[#202C33] border border-[#2A3942] px-3 py-2 rounded-2xl inline-flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#00A884] animate-bounce [animation-delay:-0.3s]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#00A884] animate-bounce [animation-delay:-0.15s]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#00A884] animate-bounce" />
             </span>
+          </div>
+        )}
+
+        {/* #3 Smart Contextual Follow-Up Chips */}
+        {!loading && messages.length > 1 && messages[messages.length - 1]?.role === "assistant" && (
+          <div className="flex flex-wrap gap-1.5 pt-1 pl-8">
+            {FOLLOW_UP_CHIPS[language].map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => sendMessage(chip)}
+                className="text-[10px] font-medium px-2.5 py-1 rounded-full bg-[#111B21] border border-[#2A3942] text-[#AEBAC1] hover:border-[#00A884] hover:text-[#00A884] cursor-pointer transition-colors"
+              >
+                {chip}
+              </button>
+            ))}
           </div>
         )}
 

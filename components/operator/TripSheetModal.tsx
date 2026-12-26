@@ -648,6 +648,61 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                   </div>
                 </div>
               )}
+
+              {/* #4 Navigate to Pickup + #5 Printable Bilingual Driver Duty Slip */}
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E5EAF0]">
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+                    booking.circuit_title.split("→")[0]?.trim() || booking.circuit_title
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 min-w-[140px] py-2 px-3 rounded-xl bg-[#F0FAF6] hover:bg-[#DDF7ED] border border-[#075E54]/25 text-[#075E54] text-xs font-semibold text-center transition-colors"
+                >
+                  {hi ? "पिकअप नेविगेशन खोलें" : "Navigate to Pickup"}
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const win = window.open("", "_blank", "width=760,height=900");
+                    if (!win) return;
+                    const safe = (v: unknown) =>
+                      String(v ?? "-")
+                        .replace(/&/g, "&amp;")
+                        .replace(/</g, "&lt;")
+                        .replace(/>/g, "&gt;");
+                    win.document.write(`<!doctype html><html><head><title>Driver Duty Slip - #${safe(
+                      booking.booking_code
+                    )}</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#111}h1{font-size:20px;color:#075E54;margin:0}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{border:1px solid #cbd5e1;padding:10px;text-align:left;font-size:13px}.sig{margin-top:48px;display:flex;justify-content:space-between}.line{border-top:1px solid #111;padding-top:6px;width:42%;font-size:12px}</style></head><body><h1>Tripvahan — ${
+                      hi ? "ड्राइवर ड्यूटी स्लिप" : "Driver Duty Slip"
+                    }</h1><p>Booking #${safe(booking.booking_code)} · ${safe(
+                      booking.circuit_title
+                    )}</p><table><tr><th>${hi ? "गाड़ी / नंबर" : "Vehicle / Plate"}</th><td>${safe(
+                      booking.vehicle_name
+                    )} (${safe(booking.vehicle_reg)})</td></tr><tr><th>${
+                      hi ? "ड्राइवर का नाम" : "Driver Name"
+                    }</th><td>${safe(sheet?.driver_name || driverName)}</td></tr><tr><th>${
+                      hi ? "ड्राइवर फ़ोन" : "Driver Phone"
+                    }</th><td>${safe(sheet?.driver_phone || driverPhone)}</td></tr><tr><th>${
+                      hi ? "शुरुआती ओडोमीटर (किमी)" : "Opening Odometer (km)"
+                    }</th><td>${safe(sheet?.odometer_start_km ?? odoStart)}</td></tr><tr><th>${
+                      hi ? "अंतिम ओडोमीटर (किमी)" : "Closing Odometer (km)"
+                    }</th><td>${safe(sheet?.odometer_end_km ?? odoEnd)}</td></tr><tr><th>${
+                      hi ? "कुल किराया" : "Locked Total Fare"
+                    }</th><td>₹${Number(booking.total_amount || 0).toLocaleString("en-IN")}</td></tr></table><div class="sig"><div class="line">${
+                      hi ? "ड्राइवर के हस्ताक्षर" : "Driver Signature"
+                    }</div><div class="line">${
+                      hi ? "यात्री के हस्ताक्षर" : "Traveller Signature"
+                    }</div></div></body></html>`);
+                    win.document.close();
+                    win.focus();
+                    win.print();
+                  }}
+                  className="flex-1 min-w-[140px] py-2 px-3 rounded-xl bg-white hover:bg-[#F7F8FA] border border-[#E5EAF0] text-[#172B2A] text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  {hi ? "ड्यूटी स्लिप प्रिंट करें" : "Print Duty Slip (PDF)"}
+                </button>
+              </div>
             </>
           )}
         </div>

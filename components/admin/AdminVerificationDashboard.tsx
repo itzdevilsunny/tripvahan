@@ -8,27 +8,22 @@ import {
   Clock,
   FileText,
   Search,
-  Filter,
   Car,
   AlertTriangle,
   Building2,
-  UserCheck,
   Phone,
   Mail,
-  Calendar,
   ExternalLink,
-  ChevronRight,
   RefreshCw,
   Eye,
   Check,
   X,
-  Lock,
   Award,
   IndianRupee,
   Route,
   CalendarCheck,
 } from "lucide-react";
-import { Booking, ComplianceDocument, OperatorVerificationDetail, TripRequest, VerificationAuditEntry } from "@/lib/types";
+import { Booking, OperatorVerificationDetail, TripRequest } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
 import { supabase } from "@/lib/supabase";
 import AuthModal from "@/components/common/AuthModal";

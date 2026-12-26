@@ -6,20 +6,18 @@ import {
   Car,
   Plus,
   ShieldCheck,
-  CheckCircle2,
   Calendar,
   AlertCircle,
   Users,
   Luggage,
-  ArrowRight,
   X,
   FileCheck,
   MessageSquarePlus,
 } from "lucide-react";
-import { Booking, Vehicle, TripRequest, Quotation } from "@/lib/types";
+import { Booking, Vehicle, TripRequest } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
 import { useAuth } from "@/lib/authContext";
-import { DESTINATION_IMAGES, VEHICLE_IMAGES, getDestinationImage, getVehicleImage } from "@/lib/mediaAssets";
+import { VEHICLE_IMAGES, getDestinationImage, getVehicleImage } from "@/lib/mediaAssets";
 import QuoteSubmitterModal from "./QuoteSubmitterModal";
 import OperatorDocumentManager from "./OperatorDocumentManager";
 import TripSheetModal from "./TripSheetModal";

@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { Booking, Profile, Quotation, TripRequest, Vehicle } from "./types";
+import { Booking, Quotation, TripRequest, Vehicle } from "./types";
 
 class DataService {
   /**

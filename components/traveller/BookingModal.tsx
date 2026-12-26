@@ -6,13 +6,9 @@ import {
   ShieldCheck,
   CheckCircle2,
   AlertCircle,
-  Calendar,
-  MapPin,
   Car,
   Lock,
   ArrowRight,
-  FileText,
-  UserCheck,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { Booking, Quotation } from "@/lib/types";
