@@ -26,6 +26,7 @@ import TripSheetModal from "./TripSheetModal";
 import PartnerRateCardEditor from "./PartnerRateCardEditor";
 import SavedDriversPanel from "./SavedDriversPanel";
 import PartnerEarningsLedger from "./PartnerEarningsLedger";
+import FleetAvailabilityBoard from "./FleetAvailabilityBoard";
 import AuthModal from "@/components/common/AuthModal";
 import {
   QUOTE_REVISIONS_EVENT,
@@ -600,6 +601,9 @@ export default function PartnerHubView() {
           </div>
         )}
       </div>
+
+      {/* 5a. 14-Day Fleet Availability Calendar */}
+      <FleetAvailabilityBoard vehicles={vehicles} bookings={bookings} />
 
       {/* 5b. Supabase-backed Partner Rate Card Editor */}
       <PartnerRateCardEditor />
