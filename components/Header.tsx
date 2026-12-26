@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Car, LogIn, Bell, CheckCheck, Settings } from "lucide-react";
+import { Car, LogIn, Bell, CheckCheck } from "lucide-react";
 import { UserRole } from "@/lib/types";
 import { useAuth } from "@/lib/authContext";
 import { useRealtimeNotifications } from "@/lib/useRealtimeNotifications";
+import { PROFILE_EXTRAS_EVENT, loadUserProfileExtras } from "@/lib/userProfileExtras";
 import AuthModal from "./common/AuthModal";
 import SettingsModal from "./common/SettingsModal";
 import { SavedTripDraft } from "@/lib/tripDrafts";
@@ -48,9 +49,23 @@ export default function Header({
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
-  // Notification bell is visible strictly to authenticated Admin accounts
   const isAdminAccount = Boolean(user && profile?.role === "admin");
+
+  useEffect(() => {
+    const syncAvatar = () => {
+      if (!user?.id) {
+        setAvatarUrl(null);
+        return;
+      }
+      const extras = loadUserProfileExtras(user.id);
+      setAvatarUrl(extras.avatarDataUrl || null);
+    };
+    syncAvatar();
+    window.addEventListener(PROFILE_EXTRAS_EVENT, syncAvatar);
+    return () => window.removeEventListener(PROFILE_EXTRAS_EVENT, syncAvatar);
+  }, [user?.id]);
 
   const {
     notifications,
@@ -63,18 +78,18 @@ export default function Header({
   } = useRealtimeNotifications({ enabled: isAdminAccount });
 
   useEffect(() => {
-    if (!isAdminAccount && showNotifications) {
+    if (!user && showNotifications) {
       setShowNotifications(false);
     }
-  }, [isAdminAccount, showNotifications]);
+  }, [user, showNotifications]);
 
   const effectiveUnreadCount = isAdminAccount ? liveUnreadCount : externalUnreadCount;
 
   const handleToggleNotifications = () => {
-    if (!isAdminAccount) return;
+    if (!user) return;
     const next = !showNotifications;
     setShowNotifications(next);
-    if (next) {
+    if (next && isAdminAccount) {
       refresh();
     }
   };
@@ -169,8 +184,8 @@ export default function Header({
               </button>
             )}
 
-            {/* Admin-Only Notification Bell */}
-            {isAdminAccount && (
+            {/* Notification Bell next to Profile when signed in */}
+            {user && (
               <div className="relative">
                 <button
                   type="button"
@@ -273,30 +288,28 @@ export default function Header({
               </div>
             )}
 
-            {/* Settings button (hosts Workspace View / Role switcher) */}
-            <button
-              type="button"
-              onClick={() => setShowSettingsModal(true)}
-              aria-label="Settings"
-              title="Settings & Workspace View"
-              className="p-1.5 rounded-full text-[#718096] hover:text-[#172B2A] hover:bg-[#F7F8FA] transition-colors cursor-pointer"
-            >
-              <Settings className="w-4 h-4" />
-            </button>
-
-            {/* Auth trigger / Avatar */}
+            {/* Profile Avatar (opens unified Profile, Drafts & Log Out panel) */}
             {user ? (
               <button
                 type="button"
-                onClick={() => setShowAuthModal(true)}
+                onClick={() => setShowSettingsModal(true)}
                 className="flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-[#F7F8FA] border border-[#E5EAF0] hover:border-[#075E54]/40 transition-all cursor-pointer"
-                title={`${profile?.full_name || user.email} (Click to manage account)`}
+                title={`${profile?.full_name || user.email} (Open Profile)`}
               >
-                <span className="w-6 h-6 rounded-full bg-[#075E54] text-white flex items-center justify-center font-semibold text-[11px]">
-                  {profile?.full_name?.charAt(0) || user.email?.charAt(0).toUpperCase() || "U"}
-                </span>
+                {avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={avatarUrl}
+                    alt="Profile avatar"
+                    className="w-6 h-6 rounded-full object-cover shrink-0 border border-[#E5EAF0]"
+                  />
+                ) : (
+                  <span className="w-6 h-6 rounded-full bg-[#075E54] text-white flex items-center justify-center font-semibold text-[11px] shrink-0">
+                    {profile?.full_name?.charAt(0) || user.email?.charAt(0).toUpperCase() || "U"}
+                  </span>
+                )}
                 <span className="text-[11px] font-semibold text-[#172B2A] max-w-[84px] truncate hidden sm:inline">
-                  {profile?.full_name?.split(" ")[0] || "Account"}
+                  {profile?.full_name?.split(" ")[0] || "Profile"}
                 </span>
               </button>
             ) : (
