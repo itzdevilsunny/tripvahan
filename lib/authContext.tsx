@@ -15,9 +15,13 @@ interface AuthContextType {
   profile: Profile | null;
   role: UserRole;
   loading: boolean;
+  isPasswordRecovery: boolean;
   signUp: (email: string, password: string, fullName: string, role: UserRole, operatorName?: string) => Promise<SignUpResult>;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   resetPasswordForEmail: (email: string) => Promise<{ error: string | null }>;
+  resendConfirmationEmail: (email: string) => Promise<{ error: string | null }>;
+  updatePassword: (newPassword: string) => Promise<{ error: string | null }>;
+  clearPasswordRecovery: () => void;
   signOut: () => Promise<void>;
   switchActiveRole: (newRole: UserRole) => void;
   refreshProfile: () => Promise<void>;
@@ -30,6 +34,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [role, setRole] = useState<UserRole>("traveller");
   const [loading, setLoading] = useState(true);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
 
   const fetchProfile = async (userId: string, userMeta?: any) => {
     try {
@@ -79,7 +84,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Listen to auth state changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setIsPasswordRecovery(true);
+      }
       const currentUser = session?.user || null;
       setUser(currentUser);
       if (currentUser) {
@@ -117,6 +125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: cleanEmail,
         password,
         options: {
+          emailRedirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
           data: {
             full_name: fullName.trim(),
             role: safeRole,
@@ -186,6 +195,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const resendConfirmationEmail = async (email: string): Promise<{ error: string | null }> => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      return { error: "Please enter your email address." };
+    }
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: cleanEmail,
+        options: {
+          emailRedirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
+        },
+      });
+      if (error) {
+        return { error: error.message };
+      }
+      return { error: null };
+    } catch (err: any) {
+      return { error: err.message || "Failed to resend confirmation email" };
+    }
+  };
+
+  const updatePassword = async (newPassword: string): Promise<{ error: string | null }> => {
+    if (!newPassword || newPassword.length < 6) {
+      return { error: "Password must be at least 6 characters." };
+    }
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        return { error: error.message };
+      }
+      setIsPasswordRecovery(false);
+      return { error: null };
+    } catch (err: any) {
+      return { error: err.message || "Failed to update password" };
+    }
+  };
+
+  const clearPasswordRecovery = () => setIsPasswordRecovery(false);
+
   const signIn = async (email: string, password: string): Promise<{ error: string | null }> => {
     const cleanEmail = email.trim().toLowerCase();
     try {
@@ -232,9 +281,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         profile,
         role,
         loading,
+        isPasswordRecovery,
         signUp,
         signIn,
         resetPasswordForEmail,
+        resendConfirmationEmail,
+        updatePassword,
+        clearPasswordRecovery,
         signOut,
         switchActiveRole,
         refreshProfile,

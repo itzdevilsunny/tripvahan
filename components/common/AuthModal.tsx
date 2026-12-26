@@ -25,18 +25,33 @@ interface AuthModalProps {
 }
 
 export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
-  const { user, profile, role, signUp, signIn, resetPasswordForEmail, signOut } = useAuth();
+  const {
+    user,
+    profile,
+    role,
+    isPasswordRecovery,
+    signUp,
+    signIn,
+    resetPasswordForEmail,
+    resendConfirmationEmail,
+    updatePassword,
+    clearPasswordRecovery,
+    signOut,
+  } = useAuth();
   const { showToast } = useToast();
 
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState("");
   const [selectedRole, setSelectedRole] = useState<UserRole>("traveller");
   const [operatorName, setOperatorName] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [showResendConfirmation, setShowResendConfirmation] = useState(false);
+  const [resending, setResending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -54,9 +69,11 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
       clearCloseTimer();
       setMode("signin");
       setPassword("");
+      setNewPassword("");
       setShowPassword(false);
       setErrorMsg(null);
       setSuccessMsg(null);
+      setShowResendConfirmation(false);
       setSubmitting(false);
     }
     return () => clearCloseTimer();
@@ -81,6 +98,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
     setMode(nextMode);
     setErrorMsg(null);
     setSuccessMsg(null);
+    setShowResendConfirmation(false);
     setShowPassword(false);
   };
 
@@ -146,6 +164,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
         }
 
         if (res.needsEmailConfirmation) {
+          setShowResendConfirmation(true);
           setSuccessMsg(
             "Account created! Please check your email inbox and confirm your email address before signing in."
           );
@@ -162,10 +181,14 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
       } else {
         const res = await signIn(email, password);
         if (res.error) {
+          const isUnconfirmed = /email not confirmed/i.test(res.error);
           const isInvalid = /invalid login credentials/i.test(res.error);
+          setShowResendConfirmation(isUnconfirmed);
           setErrorMsg(
-            isInvalid
-              ? "Invalid email or password. If you just registered, confirm your email inbox first (or make sure this account exists on the active Supabase project), or click Forgot Password."
+            isUnconfirmed
+              ? "Your email is not confirmed yet. Check your inbox or click Resend Confirmation Email below."
+              : isInvalid
+              ? "Invalid email or password. If you just registered, confirm your email inbox first, or click Forgot Password."
               : res.error
           );
         } else {
@@ -178,6 +201,40 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
       }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    if (!email.trim()) {
+      setErrorMsg("Enter your email address first.");
+      return;
+    }
+    setResending(true);
+    setErrorMsg(null);
+    const res = await resendConfirmationEmail(email);
+    setResending(false);
+    if (res.error) {
+      setErrorMsg(res.error);
+    } else {
+      setSuccessMsg("Confirmation email resent! Please check your inbox and spam folder.");
+      showToast("Confirmation email resent", "success");
+    }
+  };
+
+  const handleUpdateRecoveredPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    const res = await updatePassword(newPassword);
+    setSubmitting(false);
+    if (res.error) {
+      setErrorMsg(res.error);
+    } else {
+      setNewPassword("");
+      setSuccessMsg("Password updated successfully! You are now signed in.");
+      showToast("Password updated!", "success");
+      closeTimerRef.current = setTimeout(() => onClose(), 1200);
     }
   };
 
@@ -237,7 +294,61 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
         {/* Content */}
         <div className="p-5 sm:p-6">
-          {user ? (
+          {user && isPasswordRecovery ? (
+            <form onSubmit={handleUpdateRecoveredPassword} className="space-y-4">
+              <p className="text-xs text-[#475569]">
+                Your recovery link is verified. Set a new password (minimum 6 characters) for your Tripvahan account.
+              </p>
+              {errorMsg && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+              {successMsg && (
+                <div className="p-3 bg-[#DDF7ED] border border-[#075E54]/30 rounded-xl text-xs text-[#075E54] flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{successMsg}</span>
+                </div>
+              )}
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#718096] absolute left-3 top-2.5" />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Enter new password"
+                  minLength={6}
+                  required
+                  className="w-full pl-9 pr-10 py-2 rounded-xl border border-[#E5EAF0] text-xs text-[#172B2A] focus:outline-none focus:border-[#075E54]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2.5 top-2 p-0.5 text-[#718096] hover:text-[#172B2A] cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={clearPasswordRecovery}
+                  className="px-3 py-2.5 rounded-xl border border-[#E5EAF0] text-xs font-medium text-[#718096] cursor-pointer"
+                >
+                  Skip
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white font-semibold text-xs cursor-pointer disabled:opacity-50"
+                >
+                  {submitting ? "Updating..." : "Save New Password"}
+                </button>
+              </div>
+            </form>
+          ) : user ? (
             /* Logged in state */
             <div className="space-y-4">
               <div className="p-4 rounded-2xl bg-[#F7F8FA] border border-[#E5EAF0]">
@@ -468,6 +579,17 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 )}
 
                 {/* Submit button */}
+                {showResendConfirmation && mode !== "forgot" && (
+                  <button
+                    type="button"
+                    onClick={handleResendConfirmation}
+                    disabled={resending}
+                    className="w-full py-2 px-3 rounded-xl bg-[#F0FAF6] hover:bg-[#DDF7ED] border border-[#075E54]/25 text-[#075E54] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+                  >
+                    {resending ? "Resending..." : "Resend Confirmation Email"}
+                  </button>
+                )}
+
                 <button
                   type="submit"
                   disabled={submitting}
