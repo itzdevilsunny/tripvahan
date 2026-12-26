@@ -220,21 +220,25 @@ export default function ExploreView({ onSelectCircuit, onOpenAiPlanner }: Explor
   return (
     <div className="max-w-6xl mx-auto pb-24 md:pb-12 px-4 sm:px-6 space-y-8 pt-5">
       {/* Editorial Photo-Backed Hero + Quick Route Search */}
-      <section className="relative rounded-2xl overflow-hidden border border-[#E5EAF0] shadow-xs bg-slate-900">
+      <section className="relative rounded-3xl overflow-hidden border border-[#E5EAF0]/90 shadow-md bg-[#0B1716]">
         <img
           src="https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=1600&q=80"
           alt="Indian highway road trip"
-          className="absolute inset-0 w-full h-full object-cover opacity-45"
+          className="absolute inset-0 w-full h-full object-cover object-center scale-[1.01]"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-[#071514]/92 via-[#0A2220]/72 to-[#071514]/28"
         />
         <div className="relative z-10 p-6 sm:p-10 md:p-12 space-y-6">
-          <div className="max-w-2xl space-y-2.5 text-white">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-emerald-200">
+          <div className="max-w-2xl space-y-3 text-white">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-200 bg-white/10 border border-white/15 backdrop-blur-xs px-3 py-1 rounded-full">
               Outstation Group Travel · India
-            </p>
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight">
+            </span>
+            <h1 className="text-2xl sm:text-3xl md:text-[2.5rem] font-bold tracking-[-0.025em] leading-[1.12]">
               Compare binding quotes from verified yellow-plate fleet partners.
             </h1>
-            <p className="text-sm text-slate-200 leading-relaxed">
+            <p className="text-sm sm:text-[15px] text-slate-200/95 leading-relaxed max-w-xl">
               Post your custom route once, compare 3–5 transparent offers side-by-side, and lock your cab with zero surge pricing.
             </p>
           </div>
@@ -242,7 +246,7 @@ export default function ExploreView({ onSelectCircuit, onOpenAiPlanner }: Explor
           {/* Crisp Inline Route Search Bar */}
           <form
             onSubmit={handleQuickSearch}
-            className="bg-white rounded-2xl p-2 shadow-lg border border-white/60 grid grid-cols-1 sm:grid-cols-12 gap-2 max-w-3xl"
+            className="bg-white rounded-2xl p-2 shadow-xl shadow-black/20 border border-white/80 grid grid-cols-1 sm:grid-cols-12 gap-2 max-w-3xl"
           >
             <div className="sm:col-span-4 relative flex items-center">
               <MapPin className="w-4 h-4 text-[#075E54] absolute left-3 pointer-events-none" />
@@ -252,7 +256,7 @@ export default function ExploreView({ onSelectCircuit, onOpenAiPlanner }: Explor
                 onChange={(e) => setQuickOrigin(e.target.value)}
                 placeholder="Pickup city"
                 aria-label="Pickup city"
-                className="w-full pl-9 pr-3 py-2.5 text-sm text-[#172B2A] rounded-xl bg-[#F7F8FA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#075E54]/30"
+                className="w-full pl-9 pr-3 py-3 text-sm font-medium text-[#172B2A] rounded-xl bg-[#F6F7F9] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#075E54]/30 transition-colors"
               />
             </div>
             <div className="sm:col-span-5 relative flex items-center">
@@ -263,12 +267,12 @@ export default function ExploreView({ onSelectCircuit, onOpenAiPlanner }: Explor
                 onChange={(e) => setQuickDestination(e.target.value)}
                 placeholder="Where to? (e.g. Jaipur, Manali, Agra)"
                 aria-label="Destination city"
-                className="w-full pl-9 pr-3 py-2.5 text-sm text-[#172B2A] rounded-xl bg-[#F7F8FA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#075E54]/30"
+                className="w-full pl-9 pr-3 py-3 text-sm font-medium text-[#172B2A] rounded-xl bg-[#F6F7F9] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#075E54]/30 transition-colors"
               />
             </div>
             <button
               type="submit"
-              className="sm:col-span-3 py-2.5 px-4 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="sm:col-span-3 py-3 px-4 rounded-xl bg-[#075E54] hover:bg-[#064e46] active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm"
             >
               <span>Get Quotes</span>
               <ArrowRight className="w-4 h-4" />
@@ -277,18 +281,18 @@ export default function ExploreView({ onSelectCircuit, onOpenAiPlanner }: Explor
         </div>
 
         {/* Clean Trust Strip */}
-        <div className="relative z-10 bg-white/95 backdrop-blur-xs border-t border-[#E5EAF0] px-6 py-3 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-[#172B2A]">
-          <div className="flex items-center gap-2">
+        <div className="relative z-10 bg-white/95 backdrop-blur-sm border-t border-[#E5EAF0] px-6 py-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-0 sm:divide-x sm:divide-[#E5EAF0] text-xs text-[#172B2A]">
+          <div className="flex items-center sm:justify-center gap-2 sm:px-3">
             <ShieldCheck className="w-4 h-4 text-[#075E54] shrink-0" />
-            <span className="font-medium">Commercial Yellow-Plate Fleets</span>
+            <span className="font-semibold">Commercial Yellow-Plate Fleets</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center sm:justify-center gap-2 sm:px-3">
             <IndianRupee className="w-4 h-4 text-[#075E54] shrink-0" />
-            <span className="font-medium">Partner Rate Cards · Zero Surge</span>
+            <span className="font-semibold">Partner Rate Cards · Zero Surge</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center sm:justify-center gap-2 sm:px-3">
             <BadgeCheck className="w-4 h-4 text-[#075E54] shrink-0" />
-            <span className="font-medium">OTP Trip Sheets &amp; 20% Advance</span>
+            <span className="font-semibold">OTP Trip Sheets &amp; 20% Advance</span>
           </div>
         </div>
       </section>

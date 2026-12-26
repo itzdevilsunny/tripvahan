@@ -96,8 +96,8 @@ export default function Header({
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E5EAF0] shadow-xs transition-all">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-[#E5EAF0]/90 transition-all">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           {/* Brand / Logo */}
           <div className="flex items-center gap-2 shrink-0 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-[#075E54] flex items-center justify-center text-white shadow-xs shrink-0">
@@ -177,9 +177,9 @@ export default function Header({
               <button
                 type="button"
                 onClick={() => setShowAuthModal(true)}
-                className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold text-[#075E54] hover:bg-[#DDF7ED]/70 border border-[#075E54]/20 transition-colors cursor-pointer whitespace-nowrap"
+                className="hidden lg:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-semibold text-[#075E54] hover:bg-[#DDF7ED]/70 border border-[#075E54]/20 transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Car className="w-3 h-3" />
+                <Car className="w-3.5 h-3.5" />
                 <span>List Your Fleet</span>
               </button>
             )}
@@ -191,7 +191,7 @@ export default function Header({
                   type="button"
                   onClick={handleToggleNotifications}
                   aria-label="Notifications"
-                  className="relative p-1.5 rounded-full text-[#718096] hover:text-[#172B2A] hover:bg-[#F7F8FA] transition-colors cursor-pointer"
+                  className="relative w-9 h-9 rounded-full flex items-center justify-center text-[#475569] hover:text-[#172B2A] hover:bg-[#F6F7F9] border border-transparent hover:border-[#E5EAF0] transition-colors cursor-pointer"
                 >
                   <Bell className="w-4 h-4" />
                   {effectiveUnreadCount > 0 && (
@@ -293,7 +293,7 @@ export default function Header({
               <button
                 type="button"
                 onClick={() => setShowSettingsModal(true)}
-                className="flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-[#F7F8FA] border border-[#E5EAF0] hover:border-[#075E54]/40 transition-all cursor-pointer"
+                className="flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-full bg-[#F6F7F9] border border-[#E5EAF0] hover:border-[#075E54]/40 transition-all cursor-pointer"
                 title={`${profile?.full_name || user.email} (Open Profile)`}
               >
                 {avatarUrl ? (
@@ -315,7 +315,7 @@ export default function Header({
               <button
                 type="button"
                 onClick={() => setShowAuthModal(true)}
-                className="h-8 px-3 rounded-full bg-[#075E54] hover:bg-[#064e46] text-white flex items-center justify-center gap-1.5 font-semibold text-xs shadow-xs transition-colors cursor-pointer"
+                className="h-9 px-4 rounded-full bg-[#075E54] hover:bg-[#064e46] text-white flex items-center justify-center gap-1.5 font-semibold text-xs shadow-xs transition-colors cursor-pointer"
                 title="Sign In"
               >
                 <LogIn className="w-3.5 h-3.5" />
