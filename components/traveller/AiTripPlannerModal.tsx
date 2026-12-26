@@ -18,6 +18,8 @@ import {
   Volume2,
   VolumeX,
   Globe,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import type {
   AiEngine,
@@ -255,6 +257,7 @@ export default function AiTripPlannerModal({
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [expandedFleetIds, setExpandedFleetIds] = useState<Record<string, boolean>>({});
+  const [isExpanded, setIsExpanded] = useState(false);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const recognitionRef = useRef<any>(null);
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
@@ -271,6 +274,7 @@ export default function AiTripPlannerModal({
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   const handleDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isExpanded) return;
     if ((e.target as HTMLElement).closest("button, select, input, a")) return;
     const panel = panelRef.current;
     if (!panel || window.innerWidth < 640) return;
@@ -574,18 +578,30 @@ export default function AiTripPlannerModal({
   };
 
   return (
-    <div
-      ref={panelRef}
-      role="dialog"
-      aria-modal="false"
-      aria-labelledby="tripvahan-desk-title"
-      style={
-        dragPos
-          ? { left: `${dragPos.x}px`, top: `${dragPos.y}px`, right: "auto", bottom: "auto" }
-          : undefined
-      }
-      className="fixed z-50 bottom-0 right-0 sm:bottom-5 sm:right-5 w-full sm:w-[400px] h-[85vh] sm:h-[580px] sm:max-h-[calc(100vh-40px)] bg-[#0B141A] rounded-t-3xl sm:rounded-2xl flex flex-col overflow-hidden shadow-2xl border border-[#2A3942]"
-    >
+    <>
+      {isExpanded && (
+        <div
+          aria-hidden="true"
+          onClick={() => setIsExpanded(false)}
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]"
+        />
+      )}
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal={isExpanded ? "true" : "false"}
+        aria-labelledby="tripvahan-desk-title"
+        style={
+          !isExpanded && dragPos
+            ? { left: `${dragPos.x}px`, top: `${dragPos.y}px`, right: "auto", bottom: "auto" }
+            : undefined
+        }
+        className={`fixed z-50 bg-[#0B141A] flex flex-col overflow-hidden shadow-2xl border border-[#2A3942] transition-[width,height,border-radius] duration-200 ${
+          isExpanded
+            ? "inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 top-4 sm:top-1/2 sm:-translate-y-1/2 sm:w-[min(92vw,860px)] h-[calc(100vh-32px)] sm:h-[min(86vh,760px)] rounded-2xl"
+            : "bottom-0 right-0 sm:bottom-5 sm:right-5 w-full sm:w-[400px] h-[85vh] sm:h-[580px] sm:max-h-[calc(100vh-40px)] rounded-t-3xl sm:rounded-2xl"
+        }`}
+      >
       {/* Draggable Matte Dark Header — Tripvahan Brand Logo */}
       <div
         onPointerDown={handleDragStart}
@@ -636,6 +652,18 @@ export default function AiTripPlannerModal({
           </div>
           <button
             type="button"
+            onClick={() => {
+              setIsExpanded((prev) => !prev);
+              setDragPos(null);
+            }}
+            title={isExpanded ? "Compact floating window" : "Open on big screen"}
+            aria-label={isExpanded ? "Exit big screen" : "Open on big screen"}
+            className="hidden sm:flex w-7 h-7 rounded-lg bg-[#2A3942] hover:bg-[#374751] text-[#AEBAC1] hover:text-white items-center justify-center cursor-pointer transition-colors"
+          >
+            {isExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+          </button>
+          <button
+            type="button"
             onClick={handleResetChat}
             title="New conversation"
             aria-label="New conversation"
@@ -654,16 +682,16 @@ export default function AiTripPlannerModal({
         </div>
       </div>
 
-      {/* Topic Shortcuts */}
+      {/* Topic Shortcuts — wrapped cleanly, zero clipping or white scrollbar */}
       {messages.length <= 1 && (
-        <div className="px-3 py-2 bg-[#111B21] border-b border-[#222D34] flex items-center gap-1.5 overflow-x-auto shrink-0">
+        <div className="px-3 py-2 bg-[#111B21] border-b border-[#222D34] flex flex-wrap items-center gap-1.5 shrink-0">
           {STARTER_PROMPTS_BY_LANG[language].map((chip) => (
             <button
               key={chip.label}
               type="button"
               onClick={() => sendMessage(chip.text)}
               disabled={loading}
-              className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#202C33] border border-[#2A3942] text-[#D1D7DB] hover:bg-[#005C4B] hover:border-[#00A884]/50 hover:text-white shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+              className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#202C33] border border-[#2A3942] text-[#D1D7DB] hover:bg-[#005C4B] hover:border-[#00A884]/50 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
             >
               {chip.label}
             </button>
@@ -960,5 +988,6 @@ export default function AiTripPlannerModal({
         </form>
       </div>
     </div>
+    </>
   );
 }
