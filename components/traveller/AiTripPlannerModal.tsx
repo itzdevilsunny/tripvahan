@@ -15,6 +15,11 @@ import {
   Compass,
   IndianRupee,
   MapPin,
+  Mic,
+  MicOff,
+  Volume2,
+  VolumeX,
+  Globe,
 } from "lucide-react";
 import type {
   AiEngine,
@@ -115,24 +120,89 @@ interface AiTripPlannerModalProps {
   activeTripContext?: ActiveTripContext | null;
 }
 
-const STARTER_PROMPTS = [
-  {
-    label: "Draft Manali Trip (8 Pax)",
-    text: "Plan a 5-day Delhi to Manali trip for 8 people with 8 bags, budget ₹35,000",
-  },
-  {
-    label: "Golden Triangle Draft",
-    text: "3 days Golden Triangle Delhi Agra Fatehpur Sikri Jaipur for 6 people",
-  },
-  {
-    label: "Compare Cabs vs Budget",
-    text: "Compare Sedan, SUV, and Tempo Traveller for Delhi to Jaipur 3 days 4 people budget ₹18000",
-  },
-  {
-    label: "How Booking & OTP Work",
-    text: "Explain how quotations, atomic bookings, OTP trip sheets, advance payment, and reviews work",
-  },
+type AssistantLanguage = "auto" | "en" | "hi" | "hinglish";
+
+const LANGUAGE_OPTIONS: { id: AssistantLanguage; label: string; speechLang: string }[] = [
+  { id: "auto", label: "Auto", speechLang: "en-IN" },
+  { id: "en", label: "EN", speechLang: "en-IN" },
+  { id: "hi", label: "हिंदी", speechLang: "hi-IN" },
+  { id: "hinglish", label: "Hinglish", speechLang: "en-IN" },
 ];
+
+const STARTER_PROMPTS_BY_LANG: Record<AssistantLanguage, { label: string; text: string }[]> = {
+  auto: [
+    {
+      label: "Draft Manali Trip (8 Pax)",
+      text: "Plan a 5-day Delhi to Manali trip for 8 people with 8 bags, budget ₹35,000",
+    },
+    {
+      label: "Golden Triangle Draft",
+      text: "3 days Golden Triangle Delhi Agra Fatehpur Sikri Jaipur for 6 people",
+    },
+    {
+      label: "Hinglish: Kaunsi Gaadi?",
+      text: "Delhi se Jaipur 3 din 6 log budget 20000 mein kaunsi gaadi best rahegi?",
+    },
+    {
+      label: "How Booking & OTP Work",
+      text: "Explain how quotations, atomic bookings, OTP trip sheets, advance payment, and reviews work",
+    },
+  ],
+  en: [
+    {
+      label: "Draft Manali Trip (8 Pax)",
+      text: "Plan a 5-day Delhi to Manali trip for 8 people with 8 bags, budget ₹35,000",
+    },
+    {
+      label: "Golden Triangle Draft",
+      text: "3 days Golden Triangle Delhi Agra Fatehpur Sikri Jaipur for 6 people",
+    },
+    {
+      label: "Compare Cabs vs Budget",
+      text: "Compare Sedan, SUV, and Tempo Traveller for Delhi to Jaipur 3 days 4 people budget ₹18000",
+    },
+    {
+      label: "How Booking & OTP Work",
+      text: "Explain how quotations, atomic bookings, OTP trip sheets, advance payment, and reviews work",
+    },
+  ],
+  hi: [
+    {
+      label: "गोल्डन ट्राएंगल प्लान",
+      text: "3 दिन दिल्ली से जयपुर आगरा होते हुए 6 लोगों के लिए, बजट ₹20,000",
+    },
+    {
+      label: "मनाली ट्रिप (8 लोग)",
+      text: "5 दिन दिल्ली से मनाली 8 लोगों और 8 बैग के लिए कौनसी गाड़ी सही रहेगी?",
+    },
+    {
+      label: "OTP ट्रिप शीट क्या है?",
+      text: "OTP ट्रिप शीट और 20% एडवांस पेमेंट कैसे काम करता है?",
+    },
+    {
+      label: "कोटेशन की तुलना कैसे करें?",
+      text: "Cab Offers में कोटेशन की तुलना, Shortlist और Request Tweak कैसे करें?",
+    },
+  ],
+  hinglish: [
+    {
+      label: "Delhi → Jaipur (6 log)",
+      text: "3 days Delhi se Jaipur via Agra 6 log budget 20000 mein kaunsi gaadi best hai?",
+    },
+    {
+      label: "Manali Trip Banao",
+      text: "5 din Delhi se Manali 8 log aur 8 bags ke saath trip draft banao",
+    },
+    {
+      label: "OTP & Payment Kaise?",
+      text: "OTP trip sheet aur 20% advance payment kaise kaam karta hai batao",
+    },
+    {
+      label: "Partner Rate Card",
+      text: "Partner rate card kya hota hai aur kiraya kaise calculate hota hai?",
+    },
+  ],
+};
 
 function engineBadgeLabel(engine?: ChatMessage["engine"]) {
   if (engine === "groq_live") return "Groq Live AI";
@@ -182,15 +252,52 @@ export default function AiTripPlannerModal({
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [language, setLanguage] = useState<AssistantLanguage>("auto");
+  const [isListening, setIsListening] = useState(false);
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  const [expandedFleetIds, setExpandedFleetIds] = useState<Record<string, boolean>>({});
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
+  const recognitionRef = useRef<any>(null);
+
+  const stopSpeech = () => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore synthesis cancel errors
+      }
+    }
+    setSpeakingMsgId(null);
+  };
+
+  const stopListening = () => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore recognition stop errors
+      }
+      recognitionRef.current = null;
+    }
+    setIsListening(false);
+  };
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      stopListening();
+      stopSpeech();
+      return;
+    }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      stopListening();
+      stopSpeech();
+    };
   }, [isOpen, onClose]);
 
   useEffect(() => {
@@ -200,9 +307,92 @@ export default function AiTripPlannerModal({
   if (!isOpen) return null;
 
   const handleResetChat = () => {
+    stopListening();
+    stopSpeech();
     setMessages([INITIAL_WELCOME]);
     setInput("");
     setErrorMsg(null);
+    setVoiceNote(null);
+  };
+
+  const handleToggleVoiceInput = () => {
+    setVoiceNote(null);
+    if (isListening) {
+      stopListening();
+      return;
+    }
+    if (typeof window === "undefined") return;
+    const SpeechRec =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setVoiceNote("Voice input is not supported in this browser. Try Chrome or Edge.");
+      return;
+    }
+    try {
+      const rec = new SpeechRec();
+      const langMeta = LANGUAGE_OPTIONS.find((l) => l.id === language) || LANGUAGE_OPTIONS[0];
+      rec.lang = langMeta.speechLang;
+      rec.interimResults = true;
+      rec.continuous = false;
+
+      let baseText = input.trim();
+      if (baseText) baseText += " ";
+
+      rec.onstart = () => {
+        setIsListening(true);
+        setVoiceNote(
+          language === "hi"
+            ? "सुन रहे हैं... हिंदी में बोलें"
+            : "Listening... speak in Hindi, English, or Hinglish"
+        );
+      };
+      rec.onresult = (event: any) => {
+        let transcript = "";
+        for (let i = 0; i < event.results.length; i++) {
+          transcript += event.results[i][0]?.transcript || "";
+        }
+        setInput(`${baseText}${transcript}`.trim());
+      };
+      rec.onerror = (event: any) => {
+        setIsListening(false);
+        recognitionRef.current = null;
+        if (event?.error === "not-allowed") {
+          setVoiceNote("Microphone permission denied. Allow mic access in browser settings.");
+        } else {
+          setVoiceNote("Could not hear clearly. Tap the mic and try again.");
+        }
+      };
+      rec.onend = () => {
+        setIsListening(false);
+        recognitionRef.current = null;
+      };
+      recognitionRef.current = rec;
+      rec.start();
+    } catch {
+      setIsListening(false);
+      setVoiceNote("Unable to start voice recognition.");
+    }
+  };
+
+  const handleSpeakMessage = (msg: ChatMessage) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setVoiceNote("Voice playback is not supported in this browser.");
+      return;
+    }
+    if (speakingMsgId === msg.id) {
+      stopSpeech();
+      return;
+    }
+    stopSpeech();
+    const cleanText = msg.content.replace(/\*\*/g, "").replace(/`/g, "").replace(/\n+/g, ". ");
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    const hasDevanagari = /[\u0900-\u097F]/.test(cleanText);
+    utterance.lang = hasDevanagari || language === "hi" ? "hi-IN" : "en-IN";
+    utterance.rate = 1;
+    utterance.onend = () => setSpeakingMsgId(null);
+    utterance.onerror = () => setSpeakingMsgId(null);
+    setSpeakingMsgId(msg.id);
+    window.speechSynthesis.speak(utterance);
   };
 
   const sendMessage = async (textOverride?: string) => {
@@ -226,6 +416,7 @@ export default function AiTripPlannerModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: trimmed,
+          language,
           history: nextHistory
             .filter((m) => m.id !== "welcome")
             .slice(-6)
@@ -301,21 +492,39 @@ export default function AiTripPlannerModal({
                 Tripvahan Assistant
               </h2>
               <p className="text-[11px] text-emerald-100/90 truncate">
-                Trip drafts · Fleet &amp; budget advisor · App guide
+                Voice &amp; text · EN / हिंदी / Hinglish · Trip drafts &amp; advisor
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <label className="sr-only" htmlFor="assistant-lang-select">
+              Language
+            </label>
+            <div className="relative flex items-center bg-white/10 hover:bg-white/20 rounded-lg px-2 py-1 text-[11px] font-medium text-white transition-colors">
+              <Globe className="w-3 h-3 mr-1 shrink-0 text-[#DDF7ED]" />
+              <select
+                id="assistant-lang-select"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as AssistantLanguage)}
+                className="bg-transparent text-white text-[11px] font-semibold focus:outline-none cursor-pointer pr-1"
+              >
+                {LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id} className="text-[#172B2A] bg-white">
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
             <button
               type="button"
               onClick={handleResetChat}
               title="New chat"
               aria-label="New chat"
-              className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-medium text-white flex items-center gap-1 cursor-pointer transition-colors"
+              className="px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-medium text-white flex items-center gap-1 cursor-pointer transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">New Chat</span>
+              <span className="hidden sm:inline">New</span>
             </button>
             <button
               type="button"
@@ -328,20 +537,22 @@ export default function AiTripPlannerModal({
           </div>
         </div>
 
-        {/* Quick Starter Chips */}
-        <div className="px-4 py-2.5 bg-[#F7F8FA] border-b border-[#E5EAF0] flex items-center gap-1.5 overflow-x-auto shrink-0">
-          {STARTER_PROMPTS.map((chip) => (
-            <button
-              key={chip.label}
-              type="button"
-              onClick={() => sendMessage(chip.text)}
-              disabled={loading}
-              className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-white border border-[#E5EAF0] text-[#172B2A] hover:border-[#075E54] hover:text-[#075E54] shrink-0 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
+        {/* Quick Starter Chips (shown only before first user message to keep chat spacious) */}
+        {messages.length <= 1 && (
+          <div className="px-4 py-2.5 bg-[#F7F8FA] border-b border-[#E5EAF0] flex items-center gap-1.5 overflow-x-auto shrink-0">
+            {STARTER_PROMPTS_BY_LANG[language].map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={() => sendMessage(chip.text)}
+                disabled={loading}
+                className="text-[11px] font-medium px-3 py-1.5 rounded-full bg-white border border-[#E5EAF0] text-[#172B2A] hover:border-[#075E54] hover:text-[#075E54] shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Scrollable Chat History */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#F7F8FA]/40">
@@ -367,9 +578,30 @@ export default function AiTripPlannerModal({
                     }`}
                   >
                     {!isUser && msg.engine && (
-                      <div className="flex items-center gap-1 text-[10px] font-semibold text-[#075E54] mb-1">
-                        <Sparkles className="w-3 h-3" />
-                        <span>{engineBadgeLabel(msg.engine)}</span>
+                      <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-[#075E54] mb-1">
+                        <span className="inline-flex items-center gap-1">
+                          <Sparkles className="w-3 h-3" />
+                          <span>{engineBadgeLabel(msg.engine)}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleSpeakMessage(msg)}
+                          aria-label={speakingMsgId === msg.id ? "Stop voice playback" : "Read response aloud"}
+                          title={speakingMsgId === msg.id ? "Stop speaking" : "Listen"}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md hover:bg-[#DDF7ED] text-[#075E54] cursor-pointer transition-colors"
+                        >
+                          {speakingMsgId === msg.id ? (
+                            <>
+                              <VolumeX className="w-3 h-3" />
+                              <span>Stop</span>
+                            </>
+                          ) : (
+                            <>
+                              <Volume2 className="w-3 h-3" />
+                              <span>Listen</span>
+                            </>
+                          )}
+                        </button>
                       </div>
                     )}
                     {isUser ? (
@@ -415,73 +647,92 @@ export default function AiTripPlannerModal({
                       <button
                         type="button"
                         onClick={() => handleApplyDraft(msg.draft_plan!)}
-                        className="w-full py-2 px-3 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        className="w-full py-2.5 px-3 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Fill Trip Form / Save Draft</span>
+                        <span>Use This Trip Plan</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   )}
 
-                  {/* Inline Fleet & Budget Comparison */}
-                  {!isUser && msg.fleet_comparison && msg.fleet_comparison.length > 0 && (
-                    <div className="bg-white rounded-2xl border border-[#E5EAF0] p-3 shadow-xs space-y-2">
-                      <div className="text-[11px] font-bold text-[#172B2A] flex items-center gap-1.5">
-                        <IndianRupee className="w-3.5 h-3.5 text-[#075E54]" />
-                        Fleet Comparison (Partner Rate Cards)
-                      </div>
-                      <div className="space-y-1.5">
-                        {msg.fleet_comparison.map((opt) => (
-                          <div
-                            key={opt.tier}
-                            className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${
-                              opt.recommended
-                                ? "bg-[#F0FAF6] border-[#075E54]/40"
-                                : "bg-[#F7F8FA] border-[#E5EAF0]"
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5 font-semibold text-[#172B2A]">
-                                <Car className="w-3.5 h-3.5 text-[#075E54]" />
-                                <span>{opt.short_label}</span>
-                                <span className="text-[10px] font-normal text-[#718096]">
-                                  ₹{opt.rate_per_km}/km · {opt.min_km_per_day} km/d
+                  {/* Clean Cab Recommendation (1 Best Match by default, expandable to all 4) */}
+                  {!isUser && msg.fleet_comparison && msg.fleet_comparison.length > 0 && (() => {
+                    const showAll = Boolean(expandedFleetIds[msg.id]);
+                    const visibleOpts = showAll
+                      ? msg.fleet_comparison
+                      : [msg.fleet_comparison.find((f) => f.recommended) || msg.fleet_comparison[0]];
+                    const otherCount = msg.fleet_comparison.length - 1;
+                    return (
+                      <div className="bg-white rounded-2xl border border-[#E5EAF0] p-3 shadow-xs space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-[11px] font-bold text-[#172B2A] flex items-center gap-1.5">
+                            <IndianRupee className="w-3.5 h-3.5 text-[#075E54]" />
+                            <span>{showAll ? "All Cab Options" : "Best Cab for Your Trip"}</span>
+                          </div>
+                          {otherCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedFleetIds((prev) => ({ ...prev, [msg.id]: !showAll }))
+                              }
+                              className="text-[10px] font-semibold text-[#075E54] hover:underline cursor-pointer"
+                            >
+                              {showAll ? "Show best only" : `Compare all ${msg.fleet_comparison.length}`}
+                            </button>
+                          )}
+                        </div>
+                        <div className="space-y-1.5">
+                          {visibleOpts.map((opt) => (
+                            <div
+                              key={opt.tier}
+                              className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${
+                                opt.recommended
+                                  ? "bg-[#F0FAF6] border-[#075E54]/40"
+                                  : "bg-[#F7F8FA] border-[#E5EAF0]"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5 font-semibold text-[#172B2A]">
+                                  <Car className="w-3.5 h-3.5 text-[#075E54]" />
+                                  <span>{opt.short_label}</span>
+                                  {opt.recommended && (
+                                    <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[#075E54] text-white">
+                                      Best Match
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-right">
+                                  <span className="font-bold text-[#075E54]">
+                                    ₹{opt.total_estimate.toLocaleString("en-IN")}
+                                  </span>
+                                  <span className="text-[10px] text-[#718096] ml-1">
+                                    (₹{opt.per_person.toLocaleString("en-IN")}/person)
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-[#64748B]">
+                                <span>
+                                  Up to {opt.max_pax} seats · {opt.max_bags} bags · ₹{opt.rate_per_km}/km
                                 </span>
-                                {opt.recommended && (
-                                  <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-[#075E54] text-white">
-                                    Best Match
+                                {opt.within_budget !== null && (
+                                  <span
+                                    className={`font-semibold px-1.5 py-0.5 rounded-full ${
+                                      opt.within_budget
+                                        ? "bg-[#DDF7ED] text-[#075E54]"
+                                        : "bg-amber-100 text-amber-800"
+                                    }`}
+                                  >
+                                    {opt.within_budget ? "Within Budget" : "Over Budget"}
                                   </span>
                                 )}
                               </div>
-                              <div className="text-right">
-                                <span className="font-bold text-[#075E54]">
-                                  ₹{opt.total_estimate.toLocaleString("en-IN")}
-                                </span>
-                                <span className="text-[10px] text-[#718096] ml-1">
-                                  (₹{opt.per_person.toLocaleString("en-IN")}/p)
-                                </span>
-                              </div>
                             </div>
-                            <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-[#64748B]">
-                              <span>{opt.reason}</span>
-                              {opt.within_budget !== null && (
-                                <span
-                                  className={`font-semibold px-1.5 py-0.5 rounded-full ${
-                                    opt.within_budget
-                                      ? "bg-[#DDF7ED] text-[#075E54]"
-                                      : "bg-amber-100 text-amber-800"
-                                  }`}
-                                >
-                                  {opt.within_budget ? "Within Budget" : "Over Budget"}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        ))}
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {/* Inline Quick Navigation Actions */}
                   {!isUser && msg.quick_actions && msg.quick_actions.length > 0 && (
@@ -531,32 +782,68 @@ export default function AiTripPlannerModal({
           <div ref={scrollEndRef} />
         </div>
 
-        {/* Input Footer */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            sendMessage();
-          }}
-          className="p-3 bg-white border-t border-[#E5EAF0] flex items-center gap-2 shrink-0"
-        >
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask anything, draft a trip, or compare cabs vs budget..."
-            maxLength={1000}
-            className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-[#E5EAF0] bg-[#F7F8FA] text-[#172B2A] focus:outline-none focus:bg-white focus:border-[#075E54]"
-          />
-          <button
-            type="submit"
-            disabled={loading || !input.trim()}
-            aria-label="Send message"
-            className="px-3.5 py-2.5 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white font-semibold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+        {/* Input Footer with Voice Chat */}
+        <div className="bg-white border-t border-[#E5EAF0] shrink-0">
+          {voiceNote && (
+            <div className="px-3.5 pt-2 text-[11px] font-medium text-[#075E54] flex items-center justify-between gap-2">
+              <span className={isListening ? "animate-pulse" : ""}>{voiceNote}</span>
+              <button
+                type="button"
+                onClick={() => setVoiceNote(null)}
+                className="text-[#718096] hover:text-[#172B2A] cursor-pointer"
+                aria-label="Dismiss voice note"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              stopListening();
+              sendMessage();
+            }}
+            className="p-3 flex items-center gap-2"
           >
-            <Send className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Send</span>
-          </button>
-        </form>
+            <button
+              type="button"
+              onClick={handleToggleVoiceInput}
+              disabled={loading}
+              aria-label={isListening ? "Stop voice input" : "Start voice input"}
+              title={isListening ? "Stop listening" : "Speak in English, Hindi, or Hinglish"}
+              className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-all cursor-pointer disabled:opacity-50 ${
+                isListening
+                  ? "bg-red-600 border-red-600 text-white animate-pulse"
+                  : "bg-[#F7F8FA] border-[#E5EAF0] text-[#075E54] hover:bg-[#DDF7ED]"
+              }`}
+            >
+              {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+            </button>
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={
+                language === "hi"
+                  ? "बोलें या लिखें — ट्रिप प्लान, किराया या ऐप मदद..."
+                  : language === "hinglish"
+                  ? "Bolo ya likho — trip plan, kiraya ya app help..."
+                  : "Type or speak in English, हिंदी, or Hinglish..."
+              }
+              maxLength={1000}
+              className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-[#E5EAF0] bg-[#F7F8FA] text-[#172B2A] focus:outline-none focus:bg-white focus:border-[#075E54]"
+            />
+            <button
+              type="submit"
+              disabled={loading || !input.trim()}
+              aria-label="Send message"
+              className="px-3.5 py-2.5 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white font-semibold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Send</span>
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );

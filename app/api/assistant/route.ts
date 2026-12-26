@@ -10,10 +10,30 @@ import { resolveRouteIntelligence, parsePromptWithNlp } from "@/lib/aiTripEngine
 export const dynamic = "force-dynamic";
 
 type AssistantEngine = "groq_live" | "gemini_live" | "structured_guide";
+type ReplyLanguage = "en" | "hi" | "hinglish";
 
 interface AssistantHistoryMessage {
   role: "user" | "assistant";
   content: string;
+}
+
+function detectLanguage(message: string, requested?: string): ReplyLanguage {
+  if (requested === "hi" || requested === "hinglish" || requested === "en") {
+    return requested;
+  }
+  if (/[\u0900-\u097F]/.test(message)) {
+    return "hi";
+  }
+  const lower = message.toLowerCase();
+  const hinglishHits = (
+    lower.match(
+      /\b(kaise|kitna|kitne|chahiye|batao|banao|gaadi|gadi|kiraya|sasta|kaunsi|konsi|log|din|raat|mujhe|merko|mera|meri|hum|hamare|jaana|jana|yatra|nahi|kya|hai|hain|tak|se|ke liye|rupaye|budget mein|baje)\b/g
+    ) || []
+  ).length;
+  if (hinglishHits >= 2 || /\b(batao|chahiye|kaunsi|konsi|kitna|kitne|gaadi|gadi|kiraya|sasta)\b/.test(lower)) {
+    return "hinglish";
+  }
+  return "en";
 }
 
 interface QuickAction {
@@ -45,23 +65,27 @@ interface FleetOptionComparison {
 function detectIntent(message: string): "app_help" | "budget_analysis" | "trip_draft" {
   const lower = message.toLowerCase();
   const hasHelpWords =
-    /\b(how|explain|what is|guide|help|otp|trip sheet|review|advance|balance|razorpay|payment|cancel|atomic|booking work|navigate|where is|partner rate|compliance|document|admin|notification)\b/.test(
+    /\b(how|explain|what is|guide|help|otp|trip sheet|review|advance|balance|razorpay|payment|cancel|atomic|booking work|navigate|where is|partner rate|compliance|document|admin|notification|shortlist|revision|tweak|gst|voucher|sos|safety|driver|kaise|kya hota|samjhao)\b/.test(
       lower
-    );
+    ) || /(कैसे|क्या है|ओटीपी|भुगतान|पेमेंट|रिव्यू|ट्रिप शीट|कैंसिल|सहायता|मदद|रेट कार्ड|डॉक्यूमेंट|सुरक्षा|जीएसटी)/.test(message);
   const hasRoutePattern =
-    /\bfrom\b.+\bto\b|\b(delhi|jaipur|agra|manali|shimla|rishikesh|haridwar|goa|mumbai|pune|bangalore|bengaluru|ooty|udaipur|jodhpur|varanasi|chandigarh|lucknow|hyderabad|chennai|kolkata)\b.+\b(to|→|->)\b|\bgolden triangle\b/.test(
+    /\bfrom\b.+\bto\b|\b(delhi|jaipur|agra|manali|shimla|rishikesh|haridwar|goa|mumbai|pune|bangalore|bengaluru|ooty|udaipur|jodhpur|varanasi|chandigarh|lucknow|hyderabad|chennai|kolkata|mathura|vrindavan|dehradun|mussoorie|nainital|amritsar|ayodhya|kashi)\b.+\b(to|→|->|tak)\b|\bgolden triangle\b|\bse\b.+\btak\b/.test(
       lower
-    );
+    ) || /(दिल्ली|जयपुर|आगरा|मनाली|शिमला|हरिद्वार|ऋषिकेश|उदयपुर|जोधपुर|वाराणसी|अयोध्या|मथुरा|वृंदावन|गोवा|मुंबई).+(से|तक|→|->)/.test(message);
   const hasBudgetOrFleetWords =
-    /\b(budget|quotation|quote|compare|better|which cab|which fleet|which vehicle|sedan|suv|innova|tempo|urbania|coach|rate card|per km|₹|rs\.?|inr|cheapest|afford|under|below|within)\b/.test(
+    /\b(budget|quotation|quote|compare|better|which cab|which fleet|which vehicle|sedan|suv|innova|tempo|urbania|coach|rate card|per km|₹|rs\.?|inr|cheapest|afford|under|below|within|kitna|kitne|kiraya|sasta|kaunsi|konsi|gaadi|gadi)\b/.test(
       lower
-    );
+    ) || /(बजट|किराया|सस्ता|गाड़ी|कौनसी|कितना|कितने|तुलना|रुपये|कोटेशन)/.test(message);
 
   if (hasHelpWords && !hasRoutePattern) return "app_help";
-  if (hasBudgetOrFleetWords && (hasRoutePattern || !/\b(create|schedule)\b/.test(lower))) {
+  if (hasBudgetOrFleetWords && (hasRoutePattern || !/\b(create|schedule|banao)\b/.test(lower))) {
     return "budget_analysis";
   }
-  if (hasRoutePattern || /\b(plan|draft|book|trip|itinerary|days?|people|pax|travellers|bags|luggage)\b/.test(lower)) {
+  if (
+    hasRoutePattern ||
+    /\b(plan|draft|book|trip|itinerary|days?|people|pax|travellers|travelers|bags|luggage|din|log|yatra|banao)\b/.test(lower) ||
+    /(प्लान|बनाओ|बुक|यात्रा|दिन|लोग|बैग|सामान|ट्रिप)/.test(message)
+  ) {
     return "trip_draft";
   }
   return "app_help";
@@ -161,10 +185,28 @@ function buildFleetComparison(params: {
   });
 }
 
-function buildStructuredHelpReply(message: string): string {
+function buildStructuredHelpReply(message: string, lang: ReplyLanguage = "en"): string {
   const lower = message.toLowerCase();
 
-  if (lower.includes("otp") || lower.includes("trip sheet")) {
+  if (lower.includes("otp") || lower.includes("trip sheet") || message.includes("ओटीपी") || message.includes("ट्रिप शीट")) {
+    if (lang === "hi") {
+      return [
+        "Tripvahan की **ड्राइवर असाइनमेंट और OTP ट्रिप शीट** ऐसे काम करती है:",
+        "1. बुकिंग कन्फर्म होते ही **Fleet Partner**, **Partner Hub → Bookings → Driver & Trip Sheet** से ड्राइवर और गाड़ी जोड़ता है।",
+        "2. ऐप सुरक्षित **Start OTP** और **End OTP** बनाता है (`Assigned → Ongoing → Completed`)।",
+        "3. पिकअप पर ड्राइवर **Start OTP** डालकर यात्रा शुरू करता है और ड्रॉप पर **End OTP** डालकर पूरी करता है।",
+        "4. यात्रा **Completed** होने के बाद ही वेरिफाइड पोस्ट-ट्रिप रिव्यू अनलॉक होता है।",
+      ].join("\n");
+    }
+    if (lang === "hinglish") {
+      return [
+        "Tripvahan ki **Driver Assignment & OTP Trip Sheet** aise kaam karti hai:",
+        "1. Booking confirm hone ke baad **Fleet Partner** **Partner Hub → Bookings → Driver & Trip Sheet** me driver aur vehicle assign karta hai.",
+        "2. System hashed **Start OTP** aur **End OTP** generate karta hai (`Assigned → Ongoing → Completed`).",
+        "3. Pickup par driver traveller se **Start OTP** lekar trip start karta hai aur drop par **End OTP** se complete karta hai.",
+        "4. Trip **Completed** hone ke baad hi verified review unlock hota hai.",
+      ].join("\n");
+    }
     return [
       "Here is how Tripvahan's **Driver Assignment & OTP Trip Sheet** works:",
       "1. Once a booking is confirmed, the **Fleet Partner** assigns the driver and vehicle in **Partner Hub → Bookings → Driver & Trip Sheet**.",
@@ -173,7 +215,30 @@ function buildStructuredHelpReply(message: string): string {
       "4. Verified post-trip reviews automatically unlock only after the trip reaches **Completed**.",
     ].join("\n");
   }
-  if (lower.includes("payment") || lower.includes("advance") || lower.includes("balance") || lower.includes("razorpay")) {
+  if (
+    lower.includes("payment") ||
+    lower.includes("advance") ||
+    lower.includes("balance") ||
+    lower.includes("razorpay") ||
+    message.includes("पेमेंट") ||
+    message.includes("भुगतान")
+  ) {
+    if (lang === "hi") {
+      return [
+        "Tripvahan पर **20% एडवांस और 80% बैलेंस पेमेंट** ऐसे काम करता है:",
+        "- कमर्शियल गाड़ी लॉक करने के लिए **20% एडवांस** लिया जाता है और बाकी **80% बैलेंस** साफ-साफ ट्रैक होता है।",
+        "- आप **Bookings** टैब में पेमेंट स्टेटस (`Pending Advance`, `Partially Paid`, `Fully Paid`) देख सकते हैं।",
+        "- सभी पेमेंट ऑर्डर और वेरिफिकेशन सर्वर-साइड सुरक्षित होते हैं।",
+      ].join("\n");
+    }
+    if (lang === "hinglish") {
+      return [
+        "Tripvahan par **20% Advance & 80% Balance Payment** aise kaam karta hai:",
+        "- Commercial vehicle lock karne ke liye **20% advance** aur baaki **80% balance** transparently track hota hai.",
+        "- **Bookings** tab me aap payment status (`Pending Advance`, `Partially Paid`, `Fully Paid`) dekh sakte ho.",
+        "- Saari payment verification server-side secure hoti hai.",
+      ].join("\n");
+    }
     return [
       "Here is how **Advance & Balance Payments** work on Tripvahan:",
       "- Bookings use a **20% advance** to lock the commercial vehicle, with the remaining **80% balance** tracked transparently.",
@@ -181,36 +246,75 @@ function buildStructuredHelpReply(message: string): string {
       "- Payment orders and verification run server-side (no client-side tampering). Note: live Razorpay checkout requires `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` configured on the server.",
     ].join("\n");
   }
-  if (lower.includes("rate card") || lower.includes("partner")) {
+  if (lower.includes("rate card") || lower.includes("partner") || message.includes("रेट कार्ड")) {
     return [
-      "Here is how **Partner Rate Cards** drive transparent pricing:",
-      "- Instead of forcing travellers to guess a target budget, verified fleet partners save their own **₹/km**, **minimum km/day (e.g., 250 km/day)**, **driver bata (₹/day)**, **toll factor**, and **night halt** rates in **Partner Hub → Partner Rate Cards**.",
-      "- Custom cards persist in **Supabase PostgreSQL** with RLS so partners only manage their own cards, clearly labeled **`Saved in DB`** vs. **`Default Reference`**.",
+      lang === "hi"
+        ? "Tripvahan में **Partner Rate Cards** से पारदर्शी किराया तय होता है:"
+        : "Here is how **Partner Rate Cards** drive transparent pricing:",
+      "- Verified fleet partners save their own **₹/km**, **minimum km/day (250 km/day)**, **driver bata (₹/day)**, **toll factor**, and **night halt** rates in **Partner Hub → Partner Rate Cards**.",
+      "- Custom cards persist in **Supabase PostgreSQL** with RLS (`Saved in DB` vs. `Default Reference`).",
+    ].join("\n");
+  }
+  if (lang === "hi") {
+    return [
+      "नमस्ते! मैं आपका **Tripvahan Assistant** हूँ। ऐप ऐसे काम करता है:",
+      "1. **Plan Trip:** रूट, स्टॉप्स, दिन, यात्री और बैग बताएं — OSRM से असली सड़क दूरी और अनुमानित किराया तुरंत निकलता है।",
+      "2. **Cab Offers:** वेरिफाइड येलो-प्लेट पार्टनर्स के कोटेशन की तुलना करें, **Shortlist** करें या **Request Tweak** से बदलाव मांगें।",
+      "3. **Bookings:** वाउचर, **EN/हिंदी OTP ट्रिप शीट**, **Safety & SOS** कार्ड और 20% एडवांस / 80% बैलेंस स्टेटस देखें।",
+      "4. **Verified Reviews:** यात्रा **Completed** होने के बाद ही असली रिव्यू दिखते और जमा होते हैं।",
+      "\nउदाहरण पूछें: *\"3 दिन दिल्ली से जयपुर आगरा होते हुए 6 लोगों के लिए\"* या *\"20000 बजट में कौनसी गाड़ी सही रहेगी?\"*",
+    ].join("\n");
+  }
+  if (lang === "hinglish") {
+    return [
+      "Hi! Main aapka **Tripvahan Assistant** hoon. App aise kaam karta hai:",
+      "1. **Plan Trip:** Route, stops, din, passengers aur bags batao — real road distance (OSRM) aur rate-card fare estimate turant milta hai.",
+      "2. **Cab Offers:** Verified yellow-plate partners ke quotes compare karo, **Shortlist** karo ya **Request Tweak** se revision mango.",
+      "3. **Bookings:** Voucher, **EN/Hindi OTP Trip Sheet**, **Family Safety & SOS** card aur 20% advance / balance status dekho.",
+      "4. **Verified Reviews:** Trip **Completed** hone ke baad hi verified reviews post hote hain.",
+      "\nTry karo: *\"3 days Delhi to Jaipur via Agra 6 log budget 20000\"* ya *\"OTP trip sheet kaise kaam karti hai?\"*",
     ].join("\n");
   }
   return [
     "I am your **Tripvahan Assistant**. Here is how the marketplace flows end-to-end:",
     "1. **Plan Trip:** Describe your route, stops, dates, passengers & luggage (or pick the **Golden Triangle** preset). Real road distance and leg breakdowns calculate via OpenStreetMap / OSRM.",
-    "2. **Cab Offers:** Verified commercial yellow-plate partners submit binding all-inclusive quotes based on rate cards (₹/km + min km/day + driver bata + tolls).",
-    "3. **Bookings:** Confirming a quote atomically locks the vehicle, declines competing quotes, and unlocks your **Voucher**, **OTP Trip Sheet**, and **20% Advance / Balance** tracker.",
+    "2. **Cab Offers:** Verified commercial yellow-plate partners submit binding all-inclusive quotes, which you can **Compare**, **Shortlist**, or ask to tweak via **Request Tweak**.",
+    "3. **Bookings:** Confirming a quote atomically locks the vehicle and unlocks your **Voucher**, **EN/हिंदी OTP Trip Sheet**, **Safety & SOS** card, and **20% Advance / Balance** tracker.",
     "4. **Verified Reviews:** Once the trip is marked **Completed** via End OTP, travellers can submit a verified review.",
     "\nTry asking me to **draft a trip** (e.g. *\"3 days Delhi to Jaipur via Agra for 6 people\"*) or **compare cabs for a budget** (e.g. *\"Best cab for Delhi to Manali 5 days 8 pax budget ₹35000\"*).",
   ].join("\n");
+}
+
+function languageInstruction(lang: ReplyLanguage): string {
+  if (lang === "hi") {
+    return "CRITICAL: Reply in natural, friendly Hindi (Devanagari script). Keep numbers, ₹, and Tripvahan feature names clear.";
+  }
+  if (lang === "hinglish") {
+    return "CRITICAL: Reply in friendly, natural Hinglish (Hindi written in Roman script, easy to read for Indian users).";
+  }
+  return "CRITICAL: Reply in the exact language the user writes in (English, Hindi, Hinglish, Marathi, Gujarati, Tamil, Bengali, Punjabi, etc.). Default to crisp, friendly English if ambiguous.";
 }
 
 async function callGroqAssistant(
   message: string,
   history: AssistantHistoryMessage[],
   contextNote: string,
+  lang: ReplyLanguage,
   apiKey: string
 ): Promise<string | null> {
   const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
-  const systemPrompt = `You are the Tripvahan Assistant for an Indian group outstation cab & fleet marketplace.
-Be concise, practical, accurate, and beginner-friendly.
-Never invent fake fleet operators, fake ratings, fake driver names, or fake bookings.
-Tripvahan app structure:
-- Tabs: Explore (popular circuits like Golden Triangle), Plan Trip (map, stop ordering, partner-driven fare estimates), Cab Offers (compare quotes), Bookings (vouchers, OTP trip sheet Assigned->Ongoing->Completed, 20% advance/balance payment, post-trip verified reviews unlocked after Completed), Partner Hub (vehicles, compliance docs, Partner Rate Cards stored in Supabase), Admin (verification & admin-only top-bar notification bell).
-- Pricing uses fixed commercial rate cards: Sedan ₹13/km (bata ₹400/day), SUV ₹19/km (bata ₹500/day), Tempo Traveller ₹28/km (bata ₹700/day), Coach ₹42/km (bata ₹1000/day), min 250 km/day.
+  const systemPrompt = `You are the Tripvahan Assistant — a super helpful, multilingual concierge for Tripvahan, an Indian group outstation cab & commercial fleet marketplace.
+${languageInstruction(lang)}
+Be concise, warm, practical, accurate, and beginner-friendly.
+Never invent fake fleet operators, fake ratings, fake driver names, fake bookings, or fake OTPs.
+Complete Tripvahan App Knowledge:
+- Explore: Quick inline route search, theme filters (Family, Heritage, Pilgrimage, Hills, Corporate), duration slider, curated Indian outstation circuits, 3-tap Trip Finder, and desktop 'List Your Fleet' button.
+- Plan Trip: Interactive Leaflet/OSRM route map, live stop distance ordering, day-wise 250 km/day slab helper, Group Fare Split calculator, Group Share bar (WhatsApp/Clipboard), Printable Group Proposal modal (PDF & WhatsApp), and Save Trip Draft to Settings.
+- Cab Offers: Verified yellow-plate partner quotes with expiry countdown, Side-by-Side Quote Comparison Matrix (2–4 quotes), Persistent Shortlist filter ('Shortlisted'), Request Tweak (Quote Revision modal), and Verified Post-Trip Reviews modal (real Supabase /api/reviews).
+- Bookings: 5-step progress timeline (Confirmed → Driver Assigned → Ongoing → Completed → Paid & Reviewed), OTP Trip Sheet (bilingual EN/हिंदी), 20% advance & 80% balance tracking, Family & Women Safety SOS Card (WhatsApp share + 112/1091/100/108), tiered cancellation/refund preview (>48h, 24–48h, <24h), One-Click Rebook, and Corporate GST Billing Profile in Settings.
+- Partner Hub: Vehicle registration, 5 statutory RTO compliance documents, Supabase-backed Partner Rate Cards, Saved Driver Roster in Supabase with DL expiry alerts, Quote Templates, Earnings & Payout Ledger with CSV export, and Quote Revision inbox.
+- Admin: Verification console, Marketplace KPI overview strip, expiring-docs filter, and Admin-only top-bar notification bell.
+- Reference Rate Cards: Sedan ₹13/km (bata ₹400/day, up to 4 pax), SUV ₹19/km (bata ₹500/day, up to 6 pax), Tempo Traveller ₹28/km (bata ₹700/day, up to 16 pax), Coach ₹42/km (bata ₹1000/day, up to 40 pax), min 250 km/day.
 ${contextNote}`;
 
   try {
@@ -245,6 +349,7 @@ async function callGeminiAssistant(
   message: string,
   history: AssistantHistoryMessage[],
   contextNote: string,
+  lang: ReplyLanguage,
   apiKey: string
 ): Promise<string | null> {
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
@@ -255,7 +360,9 @@ async function callGeminiAssistant(
     .join("\n");
 
   const prompt = `You are the Tripvahan Assistant for an Indian group outstation cab marketplace.
-Keep replies concise, practical, and honest (never invent fake operators, ratings, or bookings).
+${languageInstruction(lang)}
+Keep replies concise, warm, practical, and honest (never invent fake operators, ratings, bookings, or OTPs).
+Features: Explore (search, theme filters, duration slider, 3-tap finder), Plan Trip (OSRM map, stop ordering, 250 km/day slab, fare split, PDF/WhatsApp proposal), Cab Offers (compare matrix, persistent shortlist, Request Tweak revisions, verified reviews), Bookings (5-step timeline, EN/Hindi OTP trip sheet, Safety SOS card, refund preview, one-click rebook, GST billing profile), Partner Hub (vehicles, RTO docs, Supabase rate cards & drivers, earnings CSV ledger, revision inbox), Admin (KPI strip, compliance filter, admin-only notifications).
 Pricing reference: Sedan ₹13/km (₹400/day bata), SUV ₹19/km (₹500/day bata), Tempo Traveller ₹28/km (₹700/day bata), Coach ₹42/km (₹1000/day bata), min 250 km/day.
 ${contextNote}
 ${transcript ? `Conversation so far:\n${transcript}\n` : ""}User: ${message}
@@ -316,6 +423,8 @@ export async function POST(req: Request) {
       : [];
 
     const activeCtx = body?.active_trip_context || null;
+    const requestedLang = typeof body?.language === "string" ? body.language : "auto";
+    const detectedLanguage = detectLanguage(message, requestedLang);
     const intent = detectIntent(message);
     const quickActions = buildQuickActions(message, intent);
 
@@ -439,11 +548,11 @@ export async function POST(req: Request) {
     let engine: AssistantEngine = "structured_guide";
 
     if (groqKey) {
-      reply = await callGroqAssistant(message, history, contextNote, groqKey);
+      reply = await callGroqAssistant(message, history, contextNote, detectedLanguage, groqKey);
       if (reply) engine = "groq_live";
     }
     if (!reply && geminiKey) {
-      reply = await callGeminiAssistant(message, history, contextNote, geminiKey);
+      reply = await callGeminiAssistant(message, history, contextNote, detectedLanguage, geminiKey);
       if (reply) engine = "gemini_live";
     }
     if (!reply) {
@@ -457,7 +566,7 @@ export async function POST(req: Request) {
             : "This estimate uses Tripvahan's default commercial rate cards (₹/km + min 250 km/day + driver bata + estimated tolls).";
         reply = `I drafted **${draftPlan.origin} → ${draftPlan.destination}** (${draftPlan.duration}, ${draftPlan.travellers_count} travellers, ${draftPlan.luggage_bags} bags, ~${draftPlan.distance_km} km).\n\n**Recommended Fleet:** ${rec.label} (~₹${rec.total_estimate.toLocaleString("en-IN")} total · ₹${rec.per_person.toLocaleString("en-IN")}/person). ${budgetLine}\n\nClick **Fill Trip Form** below to load this directly into Plan Trip.`;
       } else {
-        reply = buildStructuredHelpReply(message);
+        reply = buildStructuredHelpReply(message, detectedLanguage);
       }
     }
 
@@ -468,6 +577,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       intent,
+      language: detectedLanguage,
       engine,
       reply,
       draft_plan: draftPlan,
