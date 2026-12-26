@@ -28,6 +28,7 @@ import { getVehicleImage } from "@/lib/mediaAssets";
 import QuoteComparisonModal from "./QuoteComparisonModal";
 import QuoteRevisionModal from "./QuoteRevisionModal";
 import VerifiedReviewsModal from "./VerifiedReviewsModal";
+import TripChatModal from "@/components/common/TripChatModal";
 import GroupShareBar from "@/components/common/GroupShareBar";
 import GroupFareSplitCard from "@/components/common/GroupFareSplitCard";
 import { buildOffersShareText } from "@/lib/shareItinerary";
@@ -63,6 +64,7 @@ export default function CabOffersView({
   const [showCompareModal, setShowCompareModal] = useState(false);
   const [revisingQuote, setRevisingQuote] = useState<Quotation | null>(null);
   const [reviewsQuote, setReviewsQuote] = useState<Quotation | null>(null);
+  const [chatQuote, setChatQuote] = useState<Quotation | null>(null);
   const [revisions, setRevisions] = useState<QuoteRevisionRequest[]>([]);
   const [revisionNotice, setRevisionNotice] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -632,6 +634,15 @@ export default function CabOffersView({
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
+                        onClick={() => setChatQuote(quote)}
+                        className="px-3 py-2.5 rounded-xl text-xs font-semibold border border-[#E5EAF0] bg-white text-[#172B2A] hover:border-[#075E54]/40 hover:text-[#075E54] flex items-center gap-1.5 transition-all cursor-pointer"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>Chat</span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => setRevisingQuote(quote)}
                         className="px-3 py-2.5 rounded-xl text-xs font-semibold border border-[#E5EAF0] bg-white text-[#172B2A] hover:border-[#075E54]/40 hover:text-[#075E54] flex items-center gap-1.5 transition-all cursor-pointer"
                       >
@@ -821,6 +832,19 @@ export default function CabOffersView({
           operatorName={reviewsQuote.operator_name}
           vehicleName={reviewsQuote.vehicle_name}
           onClose={() => setReviewsQuote(null)}
+        />
+      )}
+
+      {/* Live In-App Chat Modal (Traveller <-> Fleet Partner) */}
+      {chatQuote && (
+        <TripChatModal
+          tripRequestId={tripRequest.id}
+          quotationId={chatQuote.id}
+          travelerId={tripRequest.traveler_id}
+          operatorId={chatQuote.operator_id}
+          partnerName={chatQuote.operator_name}
+          subtitle={`${chatQuote.vehicle_name} · ₹${chatQuote.total_quote.toLocaleString("en-IN")}`}
+          onClose={() => setChatQuote(null)}
         />
       )}
 
