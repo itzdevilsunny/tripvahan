@@ -38,6 +38,7 @@ import BookingPaymentModal from "./BookingPaymentModal";
 import BookingReviewModal from "./BookingReviewModal";
 import ReportIssueModal from "./ReportIssueModal";
 import SafetySosCard from "./SafetySosCard";
+import BookingStatementBar from "./BookingStatementBar";
 
 interface BookingsViewProps {
   onPlanNewTrip: () => void;
@@ -115,6 +116,9 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
           {bookings.filter((b) => b.journey_status !== "Cancelled").length} Active
         </span>
       </div>
+
+      {/* Corporate / Group Expense Statement CSV Export */}
+      <BookingStatementBar bookings={bookings} />
 
       {/* Offline Saved Vouchers (accessible even without mobile network) */}
       {offlineVouchers.length > 0 && (
