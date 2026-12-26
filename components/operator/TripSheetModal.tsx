@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import FinalBillMeter from "./FinalBillMeter";
 import {
   Calculator,
   CheckCircle2,
@@ -532,6 +533,11 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                         : "Optional trip notes (tolls, extra stops, vehicle condition)"
                     }
                     className="w-full px-3 py-2 text-xs rounded-xl border border-emerald-300 bg-white focus:outline-none focus:border-[#075E54]"
+                  />
+                  <FinalBillMeter
+                    openingOdo={String(sheet?.odometer_start_km ?? odoStart ?? "")}
+                    closingOdo={odoEnd}
+                    hindi={hi}
                   />
                   <button
                     type="submit"

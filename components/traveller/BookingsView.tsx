@@ -41,6 +41,7 @@ import BookingReviewModal from "./BookingReviewModal";
 import ReportIssueModal from "./ReportIssueModal";
 import SafetySosCard from "./SafetySosCard";
 import BookingStatusStepper from "./BookingStatusStepper";
+import ChauffeurProfileCard from "./ChauffeurProfileCard";
 import BookingStatementBar from "./BookingStatementBar";
 
 interface BookingsViewProps {
@@ -405,6 +406,9 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
 
                 {/* #7 Live Trip Status Stepper + #9 Dept/Purpose Tag */}
                 {!isCancelled && <BookingStatusStepper booking={b} />}
+
+                {/* #2 Verified Chauffeur Card + #5 Instant Backup Cab Guarantee */}
+                {!isCancelled && <ChauffeurProfileCard booking={b} />}
 
                 {/* Family & Women Safety / SOS Card (active journeys only) */}
                 {!isCancelled && <SafetySosCard booking={b} />}

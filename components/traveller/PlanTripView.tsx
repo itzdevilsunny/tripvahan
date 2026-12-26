@@ -42,6 +42,7 @@ import GroupShareBar from "@/components/common/GroupShareBar";
 import GroupFareSplitCard from "@/components/common/GroupFareSplitCard";
 import DayWiseSlabCard from "./DayWiseSlabCard";
 import ConvoyAndCorridorPanel from "./ConvoyAndCorridorPanel";
+import DayItineraryBuilder from "./DayItineraryBuilder";
 import TripProposalModal from "./TripProposalModal";
 import { buildPlanShareText } from "@/lib/shareItinerary";
 import AiTripPlannerModal, {
@@ -104,6 +105,7 @@ export default function PlanTripView({
   const [endDate, setEndDate] = useState(() => getDefaultDate(3));
   const [pickupTime, setPickupTime] = useState("06:30 AM");
   const [pickupAddress, setPickupAddress] = useState("");
+  const [flightTrainRef, setFlightTrainRef] = useState("");
 
   // Auto-fill pickup address from My Profile Saved Address when signed in
   useEffect(() => {
@@ -1136,14 +1138,39 @@ export default function PlanTripView({
 
       {/* #1 Convoy Planner, #6 Highway Stops & #8 Peak Demand Badge */}
       {origin.trim() && destination.trim() && (
-        <ConvoyAndCorridorPanel
-          origin={origin}
-          destination={destination}
-          stops={stops}
-          startDate={startDate}
-          paxCount={totalPax}
-          luggageBags={totalBags}
-        />
+        <>
+          {/* #1 Optional Flight / Train PNR Arrival Note */}
+          <div className="bg-white rounded-2xl border border-[#E5EAF0] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="text-xs">
+              <span className="font-semibold text-[#172B2A]">Flight / Train Pickup Sync</span>
+              <span className="text-[#718096] ml-1.5 text-[11px]">(optional)</span>
+            </div>
+            <input
+              type="text"
+              value={flightTrainRef}
+              onChange={(e) => setFlightTrainRef(e.target.value.toUpperCase().slice(0, 24))}
+              placeholder="e.g. 6E-2142 / 12951 Rajdhani"
+              className="sm:w-56 px-3 py-1.5 rounded-xl border border-[#E5EAF0] bg-[#F7F8FA] focus:bg-white text-xs font-mono text-[#172B2A] focus:outline-none focus:border-[#075E54]"
+            />
+          </div>
+
+          <ConvoyAndCorridorPanel
+            origin={origin}
+            destination={destination}
+            stops={stops}
+            startDate={startDate}
+            paxCount={totalPax}
+            luggageBags={totalBags}
+          />
+
+          {/* #4 Day-by-Day Visual Itinerary Builder */}
+          <DayItineraryBuilder
+            origin={origin}
+            destination={destination}
+            stops={stops}
+            days={Math.max(1, parseInt((duration.match(/(\d+)\s*[dD]/) || [])[1] || "1", 10))}
+          />
+        </>
       )}
 
       {/* Operator Standard Guarantee */}

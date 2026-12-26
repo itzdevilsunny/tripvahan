@@ -710,6 +710,34 @@ export default function PartnerHubView() {
         />
       )}
 
+      {/* #8 Shareable Fleet Brochure Card */}
+      {user && (
+        <div className="bg-[#F0FAF6] border border-[#075E54]/20 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5 text-xs">
+            <span className="font-bold text-[#075E54] block">Share Your Verified Fleet Card</span>
+            <p className="text-[11px] text-[#475569]">
+              Send your fleet profile, vehicle count ({vehicles.length}) &amp; Tripvahan link directly on WhatsApp.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const name = profile?.operator_name || profile?.full_name || "Verified Fleet Partner";
+              const msg = [
+                `${name} — Verified Commercial Yellow-Plate Fleet on Tripvahan`,
+                `Active Vehicles Listed: ${vehicles.length}`,
+                `Book transparently with OTP trip sheets & zero surge:`,
+                `https://tripvahan.vercel.app`,
+              ].join("\n");
+              window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+            }}
+            className="px-3.5 py-2 rounded-xl bg-[#075E54] hover:bg-[#064e46] text-white text-xs font-semibold cursor-pointer shrink-0"
+          >
+            Share Fleet Brochure
+          </button>
+        </div>
+      )}
+
       <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
     </div>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { X, Send, MessageCircle, ShieldCheck, AlertCircle } from "lucide-react";
+import { X, Send, MessageCircle, ShieldCheck, AlertCircle, Mic, MicOff } from "lucide-react";
 import { useAuth } from "@/lib/authContext";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 
@@ -37,6 +37,8 @@ export default function TripChatModal({
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [isDictating, setIsDictating] = useState(false);
+  const recRef = useRef<any>(null);
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -224,6 +226,45 @@ export default function TripChatModal({
           onSubmit={handleSend}
           className="p-3 bg-white border-t border-[#E5EAF0] flex items-center gap-2 shrink-0"
         >
+          <button
+            type="button"
+            disabled={!user || sending}
+            onClick={() => {
+              if (isDictating) {
+                try { recRef.current?.stop(); } catch { /* ignore */ }
+                setIsDictating(false);
+                return;
+              }
+              const SpeechRec =
+                typeof window !== "undefined"
+                  ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+                  : null;
+              if (!SpeechRec) return;
+              const rec = new SpeechRec();
+              rec.lang = "hi-IN";
+              rec.interimResults = true;
+              const prefix = input.trim() ? `${input.trim()} ` : "";
+              rec.onstart = () => setIsDictating(true);
+              rec.onresult = (e: any) => {
+                let text = "";
+                for (let i = 0; i < e.results.length; i++) text += e.results[i][0]?.transcript || "";
+                setInput(`${prefix}${text}`.trim());
+              };
+              rec.onerror = () => setIsDictating(false);
+              rec.onend = () => setIsDictating(false);
+              recRef.current = rec;
+              rec.start();
+            }}
+            aria-label={isDictating ? "Stop voice note" : "Dictate voice message"}
+            title="Hands-free voice note (Hindi / EN)"
+            className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50 ${
+              isDictating
+                ? "bg-rose-500 border-rose-500 text-white animate-pulse"
+                : "bg-[#F7F8FA] border-[#E5EAF0] text-[#075E54] hover:bg-[#DDF7ED]"
+            }`}
+          >
+            {isDictating ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+          </button>
           <input
             type="text"
             value={input}

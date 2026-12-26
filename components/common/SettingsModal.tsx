@@ -753,7 +753,28 @@ export default function SettingsModal({
 
         {/* Sticky Log Out Footer when signed in */}
         {user && (
-          <div className="sticky bottom-0 bg-white border-t border-[#E5EAF0] p-4">
+          <div className="sticky bottom-0 bg-white border-t border-[#E5EAF0] p-4 space-y-2.5">
+            {/* #3 Referral Invite Card (Pilot) */}
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#F0FAF6] border border-[#075E54]/20 text-[11px]">
+              <div className="min-w-0">
+                <span className="font-bold text-[#075E54] block truncate">
+                  Invite Friends · Code TV-{user.id.slice(0, 6).toUpperCase()}
+                </span>
+                <span className="text-[10px] text-[#475569]">Pilot referral link for group organizers</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const code = `TV-${user.id.slice(0, 6).toUpperCase()}`;
+                  const txt = `Plan verified yellow-plate outstation group trips on Tripvahan! Use my referral code ${code}: https://tripvahan.vercel.app`;
+                  window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank", "noopener,noreferrer");
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-[#075E54] hover:bg-[#064e46] text-white text-[10px] font-semibold cursor-pointer shrink-0"
+              >
+                Invite
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={handleLogout}
