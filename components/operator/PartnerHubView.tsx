@@ -14,6 +14,7 @@ import {
   ArrowRight,
   X,
   FileCheck,
+  MessageSquarePlus,
 } from "lucide-react";
 import { Booking, Vehicle, TripRequest, Quotation } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
@@ -26,6 +27,12 @@ import PartnerRateCardEditor from "./PartnerRateCardEditor";
 import SavedDriversPanel from "./SavedDriversPanel";
 import PartnerEarningsLedger from "./PartnerEarningsLedger";
 import AuthModal from "@/components/common/AuthModal";
+import {
+  QUOTE_REVISIONS_EVENT,
+  QuoteRevisionRequest,
+  loadQuoteRevisions,
+  updateQuoteRevisionStatus,
+} from "@/lib/quoteRevisions";
 
 export default function PartnerHubView() {
   const { user, profile } = useAuth();
@@ -40,6 +47,14 @@ export default function PartnerHubView() {
   const [showDocVerification, setShowDocVerification] = useState(false);
   const [quotingTrip, setQuotingTrip] = useState<TripRequest | null>(null);
   const [tripSheetBooking, setTripSheetBooking] = useState<Booking | null>(null);
+  const [revisions, setRevisions] = useState<QuoteRevisionRequest[]>([]);
+
+  useEffect(() => {
+    const syncRevisions = () => setRevisions(loadQuoteRevisions());
+    syncRevisions();
+    window.addEventListener(QUOTE_REVISIONS_EVENT, syncRevisions);
+    return () => window.removeEventListener(QUOTE_REVISIONS_EVENT, syncRevisions);
+  }, []);
 
   // New vehicle form state
   const [name, setName] = useState("");
@@ -328,6 +343,102 @@ export default function PartnerHubView() {
             {isRegistering ? "Saving to Database..." : "Register Vehicle & Activate Availability"}
           </button>
         </form>
+      )}
+
+      {/* 3b. Traveller Quote Revision Requests (Browser Session Inbox) */}
+      {revisions.length > 0 && (
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-amber-200 shadow-xs space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">
+                <MessageSquarePlus className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-xs sm:text-sm font-bold text-[#172B2A]">
+                  Quote Revision Requests ({revisions.filter((r) => r.status === "open").length} open)
+                </h3>
+                <p className="text-[11px] text-[#718096]">
+                  Traveller tweak requests saved in this browser session
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            {revisions.map((rev) => {
+              const matchingTrip = recentTrips.find((t) => t.id === rev.trip_request_id);
+              const isOpen = rev.status === "open";
+              return (
+                <div
+                  key={rev.id}
+                  className={`p-3 rounded-xl border text-xs space-y-2 ${
+                    isOpen ? "bg-amber-50/60 border-amber-200" : "bg-[#F7F8FA] border-[#E5EAF0]"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <p className="font-semibold text-[#172B2A]">
+                        {rev.circuit_title || `Trip #${rev.trip_code || rev.trip_request_id.slice(0, 6)}`}
+                      </p>
+                      <p className="text-[11px] text-[#718096]">
+                        {rev.operator_name}
+                        {rev.vehicle_name ? ` · ${rev.vehicle_name}` : ""}
+                      </p>
+                    </div>
+                    <span
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase shrink-0 ${
+                        isOpen
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-[#DDF7ED] text-[#075E54]"
+                      }`}
+                    >
+                      {rev.status}
+                    </span>
+                  </div>
+
+                  {rev.requested_changes.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {rev.requested_changes.map((tag) => (
+                        <span
+                          key={tag}
+                          className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white border border-[#E5EAF0] text-[#172B2A]"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {rev.note && (
+                    <p className="text-[11px] italic text-[#172B2A]">&quot;{rev.note}&quot;</p>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {isOpen && matchingTrip && (
+                      <button
+                        type="button"
+                        onClick={() => setQuotingTrip(matchingTrip)}
+                        className="px-3 py-1.5 rounded-lg bg-[#075E54] hover:bg-[#064e46] text-white text-[11px] font-semibold cursor-pointer"
+                      >
+                        Send Revised Quote
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateQuoteRevisionStatus(rev.id, isOpen ? "addressed" : "open");
+                        setRevisions(loadQuoteRevisions());
+                      }}
+                      className="px-3 py-1.5 rounded-lg border border-[#E5EAF0] bg-white hover:bg-[#F7F8FA] text-[#172B2A] text-[11px] font-medium cursor-pointer"
+                    >
+                      {isOpen ? "Mark Addressed" : "Reopen"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
 
       {/* 4. "Recent Trip Requests" matching Column 5 of reference mockup */}

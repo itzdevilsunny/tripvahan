@@ -20,14 +20,21 @@ import {
   Route,
   Scale,
   Clock,
+  MessageSquarePlus,
 } from "lucide-react";
 import { Quotation, TripRequest } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
 import { getVehicleImage } from "@/lib/mediaAssets";
 import QuoteComparisonModal from "./QuoteComparisonModal";
+import QuoteRevisionModal from "./QuoteRevisionModal";
 import GroupShareBar from "@/components/common/GroupShareBar";
 import GroupFareSplitCard from "@/components/common/GroupFareSplitCard";
 import { buildOffersShareText } from "@/lib/shareItinerary";
+import {
+  QUOTE_REVISIONS_EVENT,
+  QuoteRevisionRequest,
+  loadQuoteRevisions,
+} from "@/lib/quoteRevisions";
 import {
   SHOWCASE_EVENT,
   isShowcaseModeEnabled,
@@ -54,7 +61,17 @@ export default function CabOffersView({
   const [likedQuotes, setLikedQuotes] = useState<Record<string, boolean>>({});
   const [selectedCompareIds, setSelectedCompareIds] = useState<string[]>([]);
   const [showCompareModal, setShowCompareModal] = useState(false);
+  const [revisingQuote, setRevisingQuote] = useState<Quotation | null>(null);
+  const [revisions, setRevisions] = useState<QuoteRevisionRequest[]>([]);
+  const [revisionNotice, setRevisionNotice] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const syncRevisions = () => setRevisions(loadQuoteRevisions());
+    syncRevisions();
+    window.addEventListener(QUOTE_REVISIONS_EVENT, syncRevisions);
+    return () => window.removeEventListener(QUOTE_REVISIONS_EVENT, syncRevisions);
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 60000);
@@ -480,6 +497,40 @@ export default function CabOffersView({
                     </div>
                   )}
 
+                  {/* Active Quote Revision Status Banner */}
+                  {(() => {
+                    const latestRev = revisions.find((r) => r.quotation_id === quote.id);
+                    if (!latestRev) return null;
+                    const isOpen = latestRev.status === "open";
+                    return (
+                      <div
+                        className={`p-3 rounded-xl border text-xs space-y-1 ${
+                          isOpen
+                            ? "bg-amber-50 border-amber-200 text-amber-900"
+                            : "bg-[#DDF7ED]/50 border-[#075E54]/25 text-[#075E54]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold inline-flex items-center gap-1">
+                            <MessageSquarePlus className="w-3.5 h-3.5" />
+                            {isOpen ? "Revision Requested" : "Revision Addressed"}
+                          </span>
+                          <span className="text-[10px] font-medium uppercase tracking-wide">
+                            {latestRev.status}
+                          </span>
+                        </div>
+                        {latestRev.requested_changes.length > 0 && (
+                          <p className="text-[11px] opacity-90">
+                            {latestRev.requested_changes.join(" · ")}
+                          </p>
+                        )}
+                        {latestRev.note && (
+                          <p className="text-[11px] italic opacity-90">&quot;{latestRev.note}&quot;</p>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                   {/* Price Breakdown Toggle */}
                   <div>
                     <button
@@ -531,7 +582,16 @@ export default function CabOffersView({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setRevisingQuote(quote)}
+                        className="px-3 py-2.5 rounded-xl text-xs font-semibold border border-[#E5EAF0] bg-white text-[#172B2A] hover:border-[#075E54]/40 hover:text-[#075E54] flex items-center gap-1.5 transition-all cursor-pointer"
+                      >
+                        <MessageSquarePlus className="w-3.5 h-3.5" />
+                        <span>Request Tweak</span>
+                      </button>
+
                       {availableQuotations.length >= 2 && (
                         <button
                           type="button"
@@ -690,6 +750,33 @@ export default function CabOffersView({
         tripRequest={tripRequest}
         onSelectQuotation={onSelectQuotation}
       />
+
+      {/* Revision Request Modal */}
+      {revisingQuote && (
+        <QuoteRevisionModal
+          quotation={revisingQuote}
+          tripRequest={tripRequest}
+          onClose={() => setRevisingQuote(null)}
+          onSubmitted={() => {
+            const name = revisingQuote.operator_name;
+            setRevisingQuote(null);
+            setRevisions(loadQuoteRevisions());
+            setRevisionNotice(`Revision request sent to ${name}.`);
+            window.setTimeout(() => setRevisionNotice(null), 4000);
+          }}
+        />
+      )}
+
+      {/* Lightweight inline toast for revision feedback */}
+      {revisionNotice && (
+        <div
+          role="status"
+          className="fixed top-20 right-4 z-50 bg-[#075E54] text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 animate-in fade-in slide-in-from-top-2 duration-200"
+        >
+          <Check className="w-3.5 h-3.5" />
+          <span>{revisionNotice}</span>
+        </div>
+      )}
     </div>
   );
 }
