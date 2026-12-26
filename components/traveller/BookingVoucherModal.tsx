@@ -30,6 +30,7 @@ import {
   removeOfflineVoucher,
   saveVoucherOffline,
 } from "@/lib/offlineVouchers";
+import PassengerManifestPanel from "./PassengerManifestPanel";
 
 interface Props {
   booking: Booking;
@@ -497,6 +498,9 @@ export default function BookingVoucherModal({ booking, onClose }: Props) {
               </div>
             </div>
           </div>
+
+          {/* Optional Co-Traveller Manifest (prints on official duty slip) */}
+          <PassengerManifestPanel bookingId={booking.id} />
 
           {/* Legal / Statutory Terms */}
           <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-[10px] text-slate-600 space-y-1 leading-relaxed">
