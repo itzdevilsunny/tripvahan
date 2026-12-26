@@ -185,10 +185,10 @@ export default function RouteMapCostPanel({
             </h4>
             <p className="text-[11px] text-[#718096]">
               {estimate?.source === "osrm_routing"
-                ? "Live OpenStreetMap + OSRM road directions"
+                ? "Live road directions"
                 : estimate?.source === "haversine_estimate"
-                ? "OSRM unreachable — showing road-adjusted straight-line estimate"
-                : "Powered by OpenStreetMap / Nominatim"}
+                ? "Estimated road distance"
+                : "Interactive route map"}
             </p>
           </div>
         </div>

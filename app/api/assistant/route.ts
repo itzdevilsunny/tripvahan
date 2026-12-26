@@ -246,13 +246,68 @@ function buildStructuredHelpReply(message: string, lang: ReplyLanguage = "en"): 
       "- Payment orders and verification run server-side (no client-side tampering). Note: live Razorpay checkout requires `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` configured on the server.",
     ].join("\n");
   }
+  if (
+    lower.includes("profile") ||
+    lower.includes("dp") ||
+    lower.includes("avatar") ||
+    lower.includes("address") ||
+    lower.includes("location") ||
+    lower.includes("draft") ||
+    message.includes("प्रोफाइल") ||
+    message.includes("पता")
+  ) {
+    if (lang === "hi") {
+      return [
+        "**My Profile** (ऊपर दाईं ओर आपके नाम/DP पर क्लिक करें):",
+        "- अपनी **Profile DP** (फ़ोटो) अपलोड या हटाएं।",
+        "- वैकल्पिक **Contact Number** और **Saved Address** जोड़ें — **Use Live Location** दबाते ही पूरा स्ट्रीट एड्रेस और Google Maps लिंक जुड़ जाता है।",
+        "- यहीं आपके **Saved Trip Drafts**, **GST Billing**, और नीचे **Log Out** बटन मिलता है।",
+      ].join("\n");
+    }
+    if (lang === "hinglish") {
+      return [
+        "**My Profile** (top right me apne naam/DP par click karo):",
+        "- Apni **Profile DP** upload ya remove kar sakte ho.",
+        "- Optional **Contact Number** aur **Saved Address** add karo — **Use Live Location** dabate hi exact Plus Code + street address aur Google Maps link save ho jata hai.",
+        "- Yahin par **Saved Trip Drafts**, **GST Billing**, aur bottom me **Log Out** button milta hai.",
+      ].join("\n");
+    }
+    return [
+      "Inside **My Profile** (click your avatar pill in the top right after signing in):",
+      "- Upload or remove your circular **Profile DP**.",
+      "- Save an optional **Contact Number** and **Saved Address** — click **Use Live Location** to auto-fill your exact Plus Code + full street address with a direct **Open in Google Maps** pin.",
+      "- Access your **Saved Trip Drafts**, collapsible **GST Billing Profile**, and bottom **Log Out** button.",
+    ].join("\n");
+  }
+  if (
+    lower.includes("sos") ||
+    lower.includes("safety") ||
+    lower.includes("emergency") ||
+    lower.includes("women") ||
+    lower.includes("112") ||
+    lower.includes("1091") ||
+    message.includes("सुरक्षा")
+  ) {
+    if (lang === "hi") {
+      return [
+        "**Safety & SOS (Bookings टैब में):**",
+        "- एक क्लिक में **WhatsApp Share** या **Copy Safety Details** से गाड़ी का येलो-प्लेट नंबर, ड्राइवर का नाम/फ़ोन और पूरा रूट परिवार को भेजें।",
+        "- सीधे कॉल बटन: **Emergency `112`** और **Women Helpline `1091`**।",
+      ].join("\n");
+    }
+    return [
+      "**Family & Women Safety / SOS** is built into active bookings inside **Bookings**:",
+      "- One-tap **WhatsApp Share** or **Copy Safety Details** sends the yellow-plate number, driver name & phone, and route (never exposing OTPs or payment IDs).",
+      "- Direct emergency dial buttons for **Emergency `112`** and **Women Helpline `1091`**.",
+    ].join("\n");
+  }
   if (lower.includes("rate card") || lower.includes("partner") || message.includes("रेट कार्ड")) {
     return [
       lang === "hi"
         ? "Tripvahan में **Partner Rate Cards** से पारदर्शी किराया तय होता है:"
         : "Here is how **Partner Rate Cards** drive transparent pricing:",
       "- Verified fleet partners save their own **₹/km**, **minimum km/day (250 km/day)**, **driver bata (₹/day)**, **toll factor**, and **night halt** rates in **Partner Hub → Partner Rate Cards**.",
-      "- Custom cards persist in **Supabase PostgreSQL** with RLS (`Saved in DB` vs. `Default Reference`).",
+      "- Every saved card stays synced across devices securely for quoting and cost estimates.",
     ].join("\n");
   }
   if (lang === "hi") {

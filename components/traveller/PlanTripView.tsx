@@ -36,6 +36,7 @@ import {
 } from "@/lib/routeUtils";
 import { useToast } from "@/components/common/ToastProvider";
 import { SavedTripDraft, saveTripDraft } from "@/lib/tripDrafts";
+import { loadUserProfileExtras, PROFILE_EXTRAS_EVENT } from "@/lib/userProfileExtras";
 import AuthModal from "@/components/common/AuthModal";
 import GroupShareBar from "@/components/common/GroupShareBar";
 import GroupFareSplitCard from "@/components/common/GroupFareSplitCard";
@@ -93,10 +94,30 @@ export default function PlanTripView({
   const [stopDistanceMap, setStopDistanceMap] = useState<
     Record<string, { fromPickupKm?: number; legKm?: number; legDuration?: string }>
   >({});
-  const [startDate, setStartDate] = useState("2026-11-05");
-  const [endDate, setEndDate] = useState("2026-11-07");
+  const getDefaultDate = (offsetDays: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    return d.toISOString().slice(0, 10);
+  };
+  const [startDate, setStartDate] = useState(() => getDefaultDate(1));
+  const [endDate, setEndDate] = useState(() => getDefaultDate(3));
   const [pickupTime, setPickupTime] = useState("06:30 AM");
-  const [pickupAddress, setPickupAddress] = useState("Sector 14, Dwarka, New Delhi");
+  const [pickupAddress, setPickupAddress] = useState("");
+
+  // Auto-fill pickup address from My Profile Saved Address when signed in
+  useEffect(() => {
+    if (!user?.id) return;
+    const syncAddress = () => {
+      const extras = loadUserProfileExtras(user.id);
+      if (extras.savedAddress && !pickupAddress.trim()) {
+        setPickupAddress(extras.savedAddress);
+      }
+    };
+    syncAddress();
+    window.addEventListener(PROFILE_EXTRAS_EVENT, syncAddress);
+    return () => window.removeEventListener(PROFILE_EXTRAS_EVENT, syncAddress);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   const [isEditingRoute, setIsEditingRoute] = useState(false);
   const [isCalculatingRoute, setIsCalculatingRoute] = useState(false);
@@ -334,7 +355,8 @@ export default function PlanTripView({
   const handleLoadGoldenTriangle = () => {
     setOrigin("New Delhi");
     setDestination("Jaipur");
-    setPickupAddress("Sector 14, Dwarka, New Delhi");
+    const saved = user?.id ? loadUserProfileExtras(user.id).savedAddress : "";
+    setPickupAddress(saved || "New Delhi");
     setStops(["Agra & Taj Mahal", "Fatehpur Sikri"]);
     setCircuitType("Multi-day circuit");
     setDuration("3 Days, 2 Nights");
@@ -1070,50 +1092,45 @@ export default function PlanTripView({
         </div>
       </div>
 
-      {/* Corridor Amenities */}
-      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E5EAF0] shadow-xs space-y-3">
+      {/* Corridor Amenities — compact 3-column chips */}
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E5EAF0] shadow-xs space-y-2.5">
         <div className="flex items-center justify-between">
-          <h3 className="font-semibold text-[#172B2A] text-sm sm:text-base">Trip Requirements</h3>
+          <h3 className="font-semibold text-[#172B2A] text-sm">Trip Preferences</h3>
           <span className="text-[11px] text-[#718096]">Optional</span>
         </div>
-        {[
-          {
-            title: "Dual AC & Reclining Pushback Seats",
-            desc: "Required for highway heat & 5+ hours passenger comfort",
-          },
-          {
-            title: "Waterproof Carrier Roof Rack",
-            desc: "Mandatory for 10+ oversized family luggage bags",
-          },
-          {
-            title: "Bilingual Driver (Hindi & English)",
-            desc: "Experienced with outstation tourist police checkpoints & FASTag",
-          },
-        ].map((item, i) => {
-          const checked = amenities.includes(item.title);
-          return (
-            <label
-              key={i}
-              onClick={() => toggleAmenity(item.title)}
-              className={`p-3.5 rounded-xl border flex items-start gap-3 cursor-pointer transition-all ${
-                checked
-                  ? "bg-[#DDF7ED]/30 border-[#075E54]/30 text-[#172B2A]"
-                  : "bg-[#F7F8FA] border-[#E5EAF0] text-[#718096] hover:bg-slate-50"
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={checked}
-                onChange={() => {}}
-                className="mt-0.5 accent-[#075E54] w-4 h-4 rounded cursor-pointer"
-              />
-              <div className="text-xs">
-                <div className="font-semibold text-[#172B2A]">{item.title}</div>
-                <div className="text-[11px] text-[#718096] mt-0.5">{item.desc}</div>
-              </div>
-            </label>
-          );
-        })}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {[
+            {
+              title: "Dual AC & Reclining Pushback Seats",
+              short: "Dual AC & Pushback",
+            },
+            {
+              title: "Waterproof Carrier Roof Rack",
+              short: "Roof Luggage Rack",
+            },
+            {
+              title: "Bilingual Driver (Hindi & English)",
+              short: "Hindi / EN Driver",
+            },
+          ].map((item, i) => {
+            const checked = amenities.includes(item.title);
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => toggleAmenity(item.title)}
+                className={`px-3 py-2.5 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                  checked
+                    ? "bg-[#DDF7ED]/50 border-[#075E54] text-[#075E54]"
+                    : "bg-[#F7F8FA] border-[#E5EAF0] text-[#475569] hover:border-[#075E54]/40"
+                }`}
+              >
+                <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${checked ? "text-[#075E54]" : "text-slate-300"}`} />
+                <span className="truncate">{item.short}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Operator Standard Guarantee */}
@@ -1200,24 +1217,26 @@ export default function PlanTripView({
           )}
         </button>
 
-        <button
-          type="button"
-          onClick={handleSaveDraft}
-          className="w-full py-2.5 px-4 bg-white hover:bg-[#F7F8FA] text-[#718096] hover:text-[#172B2A] border border-[#E5EAF0] rounded-xl font-medium text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-        >
-          <BookmarkCheck className="w-4 h-4 text-[#718096]" />
-          {draftSaved ? "Saved to Drafts!" : "Save Trip Plan as Draft"}
-        </button>
-
-        {origin.trim() && destination.trim() && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <button
             type="button"
-            onClick={() => setShowProposalModal(true)}
-            className="w-full py-2.5 px-4 bg-[#F7F8FA] hover:bg-[#DDF7ED] text-[#075E54] border border-[#075E54]/20 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            onClick={handleSaveDraft}
+            className="w-full py-2.5 px-4 bg-white hover:bg-[#F7F8FA] text-[#475569] hover:text-[#172B2A] border border-[#E5EAF0] rounded-xl font-medium text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
-            <span>Print Trip Proposal / Brochure (PDF)</span>
+            <BookmarkCheck className="w-4 h-4 text-[#075E54]" />
+            {draftSaved ? "Saved to Drafts!" : "Save Draft"}
           </button>
-        )}
+
+          {origin.trim() && destination.trim() && (
+            <button
+              type="button"
+              onClick={() => setShowProposalModal(true)}
+              className="w-full py-2.5 px-4 bg-[#F7F8FA] hover:bg-[#DDF7ED] text-[#075E54] border border-[#075E54]/20 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <span>PDF Proposal / Brochure</span>
+            </button>
+          )}
+        </div>
 
         {origin.trim() && destination.trim() && (
           <GroupShareBar

@@ -21,9 +21,11 @@ import {
   Scale,
   Clock,
   MessageSquarePlus,
+  RefreshCw,
 } from "lucide-react";
 import { Quotation, TripRequest } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
+import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { getVehicleImage } from "@/lib/mediaAssets";
 import QuoteComparisonModal from "./QuoteComparisonModal";
 import QuoteRevisionModal from "./QuoteRevisionModal";
@@ -104,28 +106,42 @@ export default function CabOffersView({
     return { label: `Valid ${hrs}h ${mins}m`, urgent: false };
   };
 
-  useEffect(() => {
-    let active = true;
-    async function loadQuotes() {
-      if (!tripRequest?.id) {
-        if (active) {
-          setQuotations([]);
-          setLoading(false);
-        }
-        return;
-      }
-      setLoading(true);
-      const realQuotes = await dataService.getQuotations(tripRequest.id);
-      if (active) {
-        setQuotations(realQuotes);
-        setLoading(false);
-      }
+  const fetchQuotesNow = React.useCallback(async () => {
+    if (!tripRequest?.id) {
+      setQuotations([]);
+      setLoading(false);
+      return;
     }
-    loadQuotes();
-    return () => {
-      active = false;
-    };
+    setLoading(true);
+    const realQuotes = await dataService.getQuotations(tripRequest.id);
+    setQuotations(realQuotes);
+    setLoading(false);
   }, [tripRequest?.id]);
+
+  useEffect(() => {
+    fetchQuotesNow();
+    if (!tripRequest?.id || !isSupabaseConfigured) return;
+
+    const channel = supabase
+      .channel(`quotations-live-${tripRequest.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "quotations",
+          filter: `trip_request_id=eq.${tripRequest.id}`,
+        },
+        () => {
+          fetchQuotesNow();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [tripRequest?.id, fetchQuotesNow]);
 
   // When no active trip request exists, display an honest empty state with planning CTA
   if (!tripRequest) {
@@ -208,13 +224,32 @@ export default function CabOffersView({
   return (
     <div className="max-w-5xl mx-auto pb-24 md:pb-12 px-4 sm:px-6 space-y-5 pt-4">
       {/* Page Title & Subtitle */}
-      <div className="space-y-1">
-        <h1 className="text-xl sm:text-2xl font-bold text-[#172B2A] tracking-tight">
-          Cab Offers
-        </h1>
-        <p className="text-xs sm:text-sm text-[#718096]">
-          Compare verified fleet partners and choose the best quotation
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#172B2A] tracking-tight">
+              Cab Offers
+            </h1>
+            {isSupabaseConfigured && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#075E54] bg-[#DDF7ED] px-2 py-0.5 rounded-full">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Live
+              </span>
+            )}
+          </div>
+          <p className="text-xs sm:text-sm text-[#718096]">
+            Compare verified fleet partners and choose the best quotation
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={fetchQuotesNow}
+          disabled={loading}
+          className="px-3 py-1.5 rounded-xl bg-white border border-[#E5EAF0] hover:border-[#075E54] text-[11px] font-semibold text-[#075E54] inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+          Refresh
+        </button>
       </div>
 
       {/* Confirmed Request Summary Pill Card */}
@@ -749,24 +784,20 @@ export default function CabOffersView({
         </div>
       )}
 
-      {/* Group Fare Split Calculator (uses lowest live quote or active estimate) */}
-      {(lowestFare > 0 || tripRequest.target_budget > 0) && (
+      {/* Group Fare Split Calculator (shown only when real quotes exist) */}
+      {lowestFare > 0 && (
         <GroupFareSplitCard
           title={tripRequest.circuit_title}
-          totalAmountInr={lowestFare > 0 ? lowestFare : tripRequest.target_budget}
+          totalAmountInr={lowestFare}
           defaultTravellersCount={paxCount}
           defaultHalfWeightCount={tripRequest.children_count || 0}
-          label={
-            lowestFare > 0
-              ? "Group Fare Split (Lowest Active Offer)"
-              : "Group Fare Split (Estimated Fare)"
-          }
+          label="Group Fare Split (Lowest Active Offer)"
         />
       )}
 
       {/* Trust & Guarantee Disclaimer */}
       <p className="text-[11px] text-center text-[#718096] px-4 leading-normal">
-        Quotation prices are binding only upon operator contract confirmation. Real Live Data connected via Supabase PostgreSQL.
+        Quotation prices are binding once confirmed. All offers are submitted by verified yellow-plate fleet partners.
       </p>
 
       {/* Sticky Compare Bar (appears when 1+ quotes selected) */}

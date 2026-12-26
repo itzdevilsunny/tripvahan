@@ -307,7 +307,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
           </h2>
           <p className="text-xs text-emerald-100/90 mt-1 font-normal">
             {user
-              ? "Connected to verified Supabase PostgreSQL session"
+              ? "Signed in securely to your Tripvahan account"
               : mode === "signin"
               ? "Sign in to access your trip requests and fleet quotations"
               : mode === "forgot"

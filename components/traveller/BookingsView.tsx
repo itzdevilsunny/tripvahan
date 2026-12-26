@@ -20,9 +20,11 @@ import {
   RotateCcw,
   BookmarkCheck,
   Trash2,
+  RefreshCw,
 } from "lucide-react";
 import { Booking } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
+import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/authContext";
 import { useToast } from "@/components/common/ToastProvider";
 import { getVehicleImage } from "@/lib/mediaAssets";
@@ -75,6 +77,27 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
 
   useEffect(() => {
     loadBookings();
+    if (!user?.id || !isSupabaseConfigured) return;
+
+    const channel = supabase
+      .channel(`bookings-live-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "bookings",
+          filter: `traveller_id=eq.${user.id}`,
+        },
+        () => {
+          loadBookings();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [user]);
 
   const handleCancelBooking = async (bookingId: string) => {
@@ -105,16 +128,35 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
       )}
 
       {/* Header Banner */}
-      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E5EAF0] shadow-xs flex items-center justify-between">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E5EAF0] shadow-xs flex items-center justify-between gap-3">
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#075E54]">
-            TRAVELLER CONSOLE
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#075E54]">
+              My Bookings
+            </span>
+            {isSupabaseConfigured && user?.id && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#075E54] bg-[#DDF7ED] px-2 py-0.5 rounded-full">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Live
+              </span>
+            )}
           </div>
-          <h2 className="text-base sm:text-lg font-semibold text-[#172B2A] mt-0.5">My Confirmed Journeys</h2>
+          <h2 className="text-base sm:text-lg font-semibold text-[#172B2A] mt-0.5">Confirmed Journeys</h2>
         </div>
-        <span className="text-xs font-medium bg-[#DDF7ED] text-[#075E54] px-3 py-1 rounded-full">
-          {bookings.filter((b) => b.journey_status !== "Cancelled").length} Active
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={loadBookings}
+            disabled={loading}
+            className="px-2.5 py-1.5 rounded-xl bg-[#F7F8FA] border border-[#E5EAF0] hover:border-[#075E54] text-[11px] font-semibold text-[#075E54] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+          <span className="text-xs font-medium bg-[#DDF7ED] text-[#075E54] px-3 py-1 rounded-full">
+            {bookings.filter((b) => b.journey_status !== "Cancelled").length} Active
+          </span>
+        </div>
       </div>
 
       {/* Corporate / Group Expense Statement CSV Export */}
