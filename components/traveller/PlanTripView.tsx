@@ -40,6 +40,7 @@ import SavedRoutesBar from "./SavedRoutesBar";
 import HillRoadAdvisory from "./HillRoadAdvisory";
 import NearbyBudgetHotelsCard from "./NearbyBudgetHotelsCard";
 import FareAlertAndAddonsCard from "./FareAlertAndAddonsCard";
+import PlaceAutocompleteInput from "@/components/common/PlaceAutocompleteInput";
 import TripProposalModal from "./TripProposalModal";
 import { buildPlanShareText } from "@/lib/shareItinerary";
 import AiTripPlannerModal, {
@@ -718,7 +719,9 @@ export default function PlanTripView({
             <span className="absolute -left-6 top-1 w-4 h-4 rounded-full border-3 border-[#075E54] bg-white ring-2 ring-white" />
             <div className="space-y-0.5">
               <div className="text-sm font-bold text-[#172B2A]">{origin}</div>
-              <div className="text-xs text-[#718096]">Pickup location ({pickupAddress})</div>
+              <div className="text-xs text-[#718096]">
+                {pickupAddress ? `Pickup location (${pickupAddress})` : "Pickup location"}
+              </div>
             </div>
           </div>
 
@@ -803,18 +806,22 @@ export default function PlanTripView({
 
           {showAddStop && (
             <div className="flex gap-2 pt-1">
-              <input
-                type="text"
-                placeholder="e.g. Fatehpur Sikri or Abhaneri"
-                value={newStopInput}
-                onChange={(e) => setNewStopInput(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addStop()}
-                className="flex-1 text-xs px-3 py-1.5 border border-[#E5EAF0] rounded-lg focus:outline-none focus:border-[#075E54] bg-white text-[#172B2A]"
-              />
+              <div className="flex-1">
+                <PlaceAutocompleteInput
+                  value={newStopInput}
+                  onChange={setNewStopInput}
+                  onSelect={(place) => addStop(place.name)}
+                  onEnter={() => addStop()}
+                  placeholder="Search city or stop (e.g. Mathura, Fatehpur Sikri)"
+                  ariaLabel="Add intermediate stop"
+                  showIcon={false}
+                  className="w-full text-xs px-3 py-2 border border-[#E5EAF0] rounded-lg focus:outline-none focus:border-[#075E54] bg-white text-[#172B2A]"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => addStop()}
-                className="bg-[#075E54] hover:bg-[#064e46] text-white px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
+                className="bg-[#075E54] hover:bg-[#064e46] text-white px-3.5 py-2 rounded-lg text-xs font-medium cursor-pointer shrink-0"
               >
                 Add
               </button>
@@ -840,30 +847,37 @@ export default function PlanTripView({
           <div className="pt-3 border-t border-[#E5EAF0] space-y-2.5 animate-in fade-in duration-150">
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[11px] font-medium text-[#172B2A]">Origin City</label>
-                <input
-                  type="text"
+                <label className="text-[11px] font-medium text-[#172B2A] block mb-1">Origin City</label>
+                <PlaceAutocompleteInput
                   value={origin}
-                  onChange={(e) => setOrigin(e.target.value)}
+                  onChange={setOrigin}
+                  placeholder="Search origin city"
+                  ariaLabel="Origin city"
+                  showIcon={false}
                   className="w-full text-xs p-2 rounded-lg border border-[#E5EAF0] bg-white text-[#172B2A] focus:outline-none focus:border-[#075E54]"
                 />
               </div>
               <div>
-                <label className="text-[11px] font-medium text-[#172B2A]">Destination</label>
-                <input
-                  type="text"
+                <label className="text-[11px] font-medium text-[#172B2A] block mb-1">Destination</label>
+                <PlaceAutocompleteInput
                   value={destination}
-                  onChange={(e) => setDestination(e.target.value)}
+                  onChange={setDestination}
+                  placeholder="Search destination city"
+                  ariaLabel="Destination city"
+                  showIcon={false}
                   className="w-full text-xs p-2 rounded-lg border border-[#E5EAF0] bg-white text-[#172B2A] focus:outline-none focus:border-[#075E54]"
                 />
               </div>
             </div>
             <div>
-              <label className="text-[11px] font-medium text-[#172B2A]">Pickup Address</label>
-              <input
-                type="text"
+              <label className="text-[11px] font-medium text-[#172B2A] block mb-1">Pickup Address</label>
+              <PlaceAutocompleteInput
                 value={pickupAddress}
-                onChange={(e) => setPickupAddress(e.target.value)}
+                onChange={setPickupAddress}
+                onSelect={(place) => setPickupAddress(place.displayName)}
+                placeholder="Search pickup landmark or street"
+                ariaLabel="Pickup address"
+                showIcon={false}
                 className="w-full text-xs p-2 rounded-lg border border-[#E5EAF0] bg-white text-[#172B2A] focus:outline-none focus:border-[#075E54]"
               />
             </div>

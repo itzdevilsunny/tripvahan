@@ -1,7 +1,10 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import EmptyLegDealsPanel from "./EmptyLegDealsPanel";
+import PlaceAutocompleteInput from "@/components/common/PlaceAutocompleteInput";
+import { useAuth } from "@/lib/authContext";
+import { loadUserProfileExtras, PROFILE_EXTRAS_EVENT } from "@/lib/userProfileExtras";
 import {
   Compass,
   ArrowRight,
@@ -156,8 +159,27 @@ const DURATION_BUCKETS = [
 ] as const;
 
 export default function ExploreView({ onSelectCircuit, onOpenAiPlanner }: ExploreViewProps) {
-  const [quickOrigin, setQuickOrigin] = useState("New Delhi");
+  const { user } = useAuth();
+  const [quickOrigin, setQuickOrigin] = useState("");
   const [quickDestination, setQuickDestination] = useState("");
+
+  // Auto-fill pickup city from user's saved profile address when available
+  useEffect(() => {
+    if (!user?.id) return;
+    const sync = () => {
+      const addr = loadUserProfileExtras(user.id).savedAddress || "";
+      if (addr && !quickOrigin.trim()) {
+        // Extract city cleanly from full street address when comma-separated
+        const parts = addr.split(",").map((p) => p.trim()).filter(Boolean);
+        const guess = parts.length >= 2 ? parts[parts.length - 2].replace(/\d{6}/g, "").trim() : addr;
+        setQuickOrigin(guess || addr);
+      }
+    };
+    sync();
+    window.addEventListener(PROFILE_EXTRAS_EVENT, sync);
+    return () => window.removeEventListener(PROFILE_EXTRAS_EVENT, sync);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
   const [selectedTheme, setSelectedTheme] = useState<string>("All");
   const [durationBucket, setDurationBucket] = useState<"all" | "1-2" | "3-4" | "5+">("all");
 
@@ -208,9 +230,9 @@ export default function ExploreView({ onSelectCircuit, onOpenAiPlanner }: Explor
       return;
     }
     onSelectCircuit({
-      origin: quickOrigin.trim() || "New Delhi",
+      origin: quickOrigin.trim(),
       destination: dest,
-      title: `${quickOrigin.trim() || "New Delhi"} → ${dest}`,
+      title: quickOrigin.trim() ? `${quickOrigin.trim()} → ${dest}` : dest,
       duration: "3D / 2N",
       distanceKm: 0,
       budget: 0,
@@ -228,46 +250,47 @@ export default function ExploreView({ onSelectCircuit, onOpenAiPlanner }: Explor
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#071514]/92 via-[#0A2220]/72 to-[#071514]/28"
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(90deg, rgba(7,21,20,0.93) 0%, rgba(10,34,32,0.82) 55%, rgba(7,21,20,0.38) 100%)",
+          }}
         />
         <div className="relative z-10 p-6 sm:p-10 md:p-12 space-y-6">
           <div className="max-w-2xl space-y-3 text-white">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-200 bg-white/10 border border-white/15 backdrop-blur-xs px-3 py-1 rounded-full">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-200 bg-black/30 border border-white/20 backdrop-blur-xs px-3 py-1 rounded-full">
               Outstation Group Travel · India
             </span>
-            <h1 className="text-2xl sm:text-3xl md:text-[2.5rem] font-bold tracking-[-0.025em] leading-[1.12]">
+            <h1 className="text-2xl sm:text-3xl md:text-[2.5rem] font-bold tracking-[-0.025em] leading-[1.12] drop-shadow-sm">
               Compare binding quotes from verified yellow-plate fleet partners.
             </h1>
-            <p className="text-sm sm:text-[15px] text-slate-200/95 leading-relaxed max-w-xl">
+            <p className="text-sm sm:text-[15px] text-slate-100 leading-relaxed max-w-xl drop-shadow-xs">
               Post your custom route once, compare 3–5 transparent offers side-by-side, and lock your cab with zero surge pricing.
             </p>
           </div>
 
-          {/* Crisp Inline Route Search Bar */}
+          {/* Crisp Inline Route Search Bar with Live Place Autocomplete */}
           <form
             onSubmit={handleQuickSearch}
-            className="bg-white rounded-2xl p-2 shadow-xl shadow-black/20 border border-white/80 grid grid-cols-1 sm:grid-cols-12 gap-2 max-w-3xl"
+            className="bg-white rounded-2xl p-2 shadow-xl shadow-black/25 border border-white grid grid-cols-1 sm:grid-cols-12 gap-2 max-w-3xl"
           >
-            <div className="sm:col-span-4 relative flex items-center">
-              <MapPin className="w-4 h-4 text-[#075E54] absolute left-3 pointer-events-none" />
-              <input
-                type="text"
+            <div className="sm:col-span-4">
+              <PlaceAutocompleteInput
                 value={quickOrigin}
-                onChange={(e) => setQuickOrigin(e.target.value)}
+                onChange={setQuickOrigin}
                 placeholder="Pickup city"
-                aria-label="Pickup city"
-                className="w-full pl-9 pr-3 py-3 text-sm font-medium text-[#172B2A] rounded-xl bg-[#F6F7F9] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#075E54]/30 transition-colors"
+                ariaLabel="Pickup city"
+                className="w-full pl-9 pr-8 py-3 text-sm font-medium text-[#172B2A] rounded-xl bg-[#F6F7F9] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#075E54]/30 transition-colors"
               />
             </div>
-            <div className="sm:col-span-5 relative flex items-center">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
-              <input
-                type="text"
+            <div className="sm:col-span-5">
+              <PlaceAutocompleteInput
                 value={quickDestination}
-                onChange={(e) => setQuickDestination(e.target.value)}
+                onChange={setQuickDestination}
                 placeholder="Where to? (e.g. Jaipur, Manali, Agra)"
-                aria-label="Destination city"
-                className="w-full pl-9 pr-3 py-3 text-sm font-medium text-[#172B2A] rounded-xl bg-[#F6F7F9] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#075E54]/30 transition-colors"
+                ariaLabel="Destination city"
+                iconClassName="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none"
+                className="w-full pl-9 pr-8 py-3 text-sm font-medium text-[#172B2A] rounded-xl bg-[#F6F7F9] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#075E54]/30 transition-colors"
               />
             </div>
             <button
