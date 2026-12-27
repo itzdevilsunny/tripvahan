@@ -37,6 +37,7 @@ import SafetySosCard from "./SafetySosCard";
 import BookingStatusStepper from "./BookingStatusStepper";
 import ChauffeurProfileCard from "./ChauffeurProfileCard";
 import TripChecklistExpenses from "./TripChecklistExpenses";
+import GroupPaymentTracker from "./GroupPaymentTracker";
 import SkeletonCards from "@/components/common/SkeletonCards";
 import BookingStatementBar from "./BookingStatementBar";
 
@@ -421,6 +422,11 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
 
                 {/* #3 Digital Trip Checklist & Extra-Expense Log */}
                 {!isCancelled && <TripChecklistExpenses bookingId={b.id} />}
+
+                {/* #3 Group Share Payment Tracker (Splitwise-style) */}
+                {!isCancelled && (
+                  <GroupPaymentTracker bookingId={b.id} totalAmountInr={b.total_amount} />
+                )}
 
                 {/* Family & Women Safety / SOS Card (active journeys only) */}
                 {!isCancelled && <SafetySosCard booking={b} />}

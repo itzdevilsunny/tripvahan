@@ -109,6 +109,28 @@ export default function SettingsModal({
   const [gstin, setGstin] = useState("");
   const [gstAddress, setGstAddress] = useState("");
   const [gstMsg, setGstMsg] = useState<string | null>(null);
+  const [darkMode, setDarkMode] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("tripvahan_theme_v1") === "dark";
+      setDarkMode(saved);
+      document.documentElement.classList.toggle("tv-dark", saved);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const handleToggleDarkMode = () => {
+    const next = !darkMode;
+    setDarkMode(next);
+    document.documentElement.classList.toggle("tv-dark", next);
+    try {
+      window.localStorage.setItem("tripvahan_theme_v1", next ? "dark" : "light");
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -399,6 +421,17 @@ export default function SettingsModal({
 
         {/* Body */}
         <div className="p-5 space-y-5 flex-1">
+          {/* #6 Optional Dark / Light Theme Toggle */}
+          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E5EAF0] text-xs">
+            <span className="font-semibold text-[#172B2A]">Appearance</span>
+            <button
+              type="button"
+              onClick={handleToggleDarkMode}
+              className="px-3 py-1 rounded-lg bg-white border border-[#E5EAF0] hover:border-[#075E54] text-[11px] font-semibold text-[#075E54] cursor-pointer transition-colors"
+            >
+              {darkMode ? "Switch to Light" : "Switch to Dark"}
+            </button>
+          </div>
           {user ? (
             <>
               {/* Profile Identity & Editable DP */}

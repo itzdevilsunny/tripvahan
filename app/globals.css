@@ -79,3 +79,33 @@ input::-ms-clear {
 .animate-pulse-subtle {
   animation: pulseSubtle 3s infinite ease-in-out;
 }
+
+/* Optional Matte Dark Mode (toggled from My Profile) */
+html.tv-dark,
+html.tv-dark body {
+  background-color: #0B141A !important;
+  color: #E9EDEF !important;
+}
+html.tv-dark header {
+  background-color: rgba(17, 27, 33, 0.94) !important;
+  border-color: #2A3942 !important;
+}
+html.tv-dark .bg-white {
+  background-color: #162129 !important;
+  color: #E9EDEF;
+}
+html.tv-dark .bg-\[\#F7F8FA\],
+html.tv-dark .bg-\[\#F6F7F9\] {
+  background-color: #111B21 !important;
+}
+html.tv-dark .border-\[\#E5EAF0\] {
+  border-color: #2A3942 !important;
+}
+html.tv-dark .text-\[\#172B2A\],
+html.tv-dark .text-\[\#0F172A\] {
+  color: #E9EDEF !important;
+}
+html.tv-dark .text-\[\#718096\],
+html.tv-dark .text-\[\#475569\] {
+  color: #9FB0BA !important;
+}

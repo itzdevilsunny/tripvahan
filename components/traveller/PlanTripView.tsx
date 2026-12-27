@@ -39,6 +39,7 @@ import DayItineraryBuilder from "./DayItineraryBuilder";
 import SavedRoutesBar from "./SavedRoutesBar";
 import HillRoadAdvisory from "./HillRoadAdvisory";
 import NearbyBudgetHotelsCard from "./NearbyBudgetHotelsCard";
+import FareAlertAndAddonsCard from "./FareAlertAndAddonsCard";
 import TripProposalModal from "./TripProposalModal";
 import { buildPlanShareText } from "@/lib/shareItinerary";
 import AiTripPlannerModal, {
@@ -1194,6 +1195,16 @@ export default function PlanTripView({
             includeStayInSplit={includeStayInSplit}
             onIncludeStayChange={setIncludeStayInSplit}
             onStayTotalChange={setEstimatedStayTotal}
+          />
+
+          {/* #1 Fare Alert, #2 Add-Ons, #4 Fuel Note & #5 Full Multi-Stop Google Maps Route */}
+          <FareAlertAndAddonsCard
+            origin={origin}
+            destination={destination}
+            stops={stops}
+            estimatedTotal={partnerEstimate.total}
+            selectedAddons={amenities}
+            onToggleAddon={toggleAmenity}
           />
 
           {/* #4 Day-by-Day Visual Itinerary Builder */}
