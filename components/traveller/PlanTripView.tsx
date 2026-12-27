@@ -36,6 +36,7 @@ import GroupFareSplitCard from "@/components/common/GroupFareSplitCard";
 import DayWiseSlabCard from "./DayWiseSlabCard";
 import ConvoyAndCorridorPanel from "./ConvoyAndCorridorPanel";
 import DayItineraryBuilder from "./DayItineraryBuilder";
+import SavedRoutesBar from "./SavedRoutesBar";
 import TripProposalModal from "./TripProposalModal";
 import { buildPlanShareText } from "@/lib/shareItinerary";
 import AiTripPlannerModal, {
@@ -622,6 +623,21 @@ export default function PlanTripView({
           </button>
         </div>
       )}
+
+      {/* #1 Saved Favourite Routes */}
+      <SavedRoutesBar
+        origin={origin}
+        destination={destination}
+        stops={stops}
+        duration={duration}
+        onApplyRoute={(r) => {
+          setOrigin(r.origin);
+          setDestination(r.destination);
+          setStops(r.stops || []);
+          if (r.duration) setDuration(r.duration);
+          showToast(`Loaded ${r.origin} → ${r.destination}`, "success");
+        }}
+      />
 
       {/* 2. Trip Type Switcher matching Column 4 mockup: [One Way] [Round Trip] [Multi-City] */}
       <div className="bg-white rounded-2xl p-4 border border-[#E5EAF0] shadow-xs space-y-2">

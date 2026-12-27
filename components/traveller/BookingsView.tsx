@@ -36,6 +36,7 @@ import ReportIssueModal from "./ReportIssueModal";
 import SafetySosCard from "./SafetySosCard";
 import BookingStatusStepper from "./BookingStatusStepper";
 import ChauffeurProfileCard from "./ChauffeurProfileCard";
+import TripChecklistExpenses from "./TripChecklistExpenses";
 import SkeletonCards from "@/components/common/SkeletonCards";
 import BookingStatementBar from "./BookingStatementBar";
 
@@ -417,6 +418,9 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
 
                 {/* #2 Verified Chauffeur Card + #5 Instant Backup Cab Guarantee */}
                 {!isCancelled && <ChauffeurProfileCard booking={b} />}
+
+                {/* #3 Digital Trip Checklist & Extra-Expense Log */}
+                {!isCancelled && <TripChecklistExpenses bookingId={b.id} />}
 
                 {/* Family & Women Safety / SOS Card (active journeys only) */}
                 {!isCancelled && <SafetySosCard booking={b} />}

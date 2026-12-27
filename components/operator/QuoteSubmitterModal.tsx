@@ -27,6 +27,7 @@ import {
   saveQuoteTemplate,
 } from "@/lib/quoteTemplates";
 import AuthModal from "@/components/common/AuthModal";
+import QuoteMarginCard from "./QuoteMarginCard";
 
 interface QuoteSubmitterModalProps {
   tripRequest: TripRequest | null;
@@ -551,6 +552,14 @@ export default function QuoteSubmitterModal({
                   </span>
                 </div>
               </div>
+
+              {/* #4 Private Partner Margin & Profit Calculator */}
+              <QuoteMarginCard
+                totalQuote={totalQuote}
+                driverAllowance={nightAllowance}
+                tollsAmount={includeTolls ? tollsAmount : 0}
+                distanceKm={tripRequest.distance_km || 0}
+              />
             </div>
           </div>
 
