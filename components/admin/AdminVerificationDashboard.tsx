@@ -29,6 +29,7 @@ import { supabase } from "@/lib/supabase";
 import AuthModal from "@/components/common/AuthModal";
 import { useToast } from "@/components/common/ToastProvider";
 import AdminDisputesPanel from "./AdminDisputesPanel";
+import AdminInsightsPack from "./AdminInsightsPack";
 
 export default function AdminVerificationDashboard() {
   const { showToast } = useToast();
@@ -605,6 +606,7 @@ export default function AdminVerificationDashboard() {
 
       {/* Admin Disputes & Issue Desk */}
       <AdminDisputesPanel />
+      <AdminInsightsPack />
 
       {/* Inspection Modal */}
       {selectedOperator && (

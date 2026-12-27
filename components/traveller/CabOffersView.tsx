@@ -35,6 +35,7 @@ import GroupShareBar from "@/components/common/GroupShareBar";
 import GroupFareSplitCard from "@/components/common/GroupFareSplitCard";
 import OffersInsightsBar from "./OffersInsightsBar";
 import OperatorProfileDrawer from "./OperatorProfileDrawer";
+import FairPriceMeter from "./FairPriceMeter";
 import SkeletonCards from "@/components/common/SkeletonCards";
 import { buildOffersShareText } from "@/lib/shareItinerary";
 import {
@@ -547,6 +548,12 @@ export default function CabOffersView({
                     <p className="text-[10px] font-medium text-[#075E54] mt-0.5">
                       Slab: {quote.min_km_per_day && quote.min_km_per_day > 0 ? `${quote.min_km_per_day} km/day (Partner)` : "250 km/day (Standard)"}
                     </p>
+                    <FairPriceMeter
+                      totalQuote={quote.total_quote}
+                      distanceKm={tripRequest.distance_km}
+                      benchmarkTotal={tripRequest.target_budget || quote.total_quote}
+                      startDate={tripRequest.start_date}
+                    />
                     {(() => {
                       const expiry = getExpiryBadge(quote);
                       if (!expiry) return null;

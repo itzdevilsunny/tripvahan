@@ -40,6 +40,7 @@ import ChauffeurProfileCard from "./ChauffeurProfileCard";
 import TripChecklistExpenses from "./TripChecklistExpenses";
 import GroupPaymentTracker from "./GroupPaymentTracker";
 import GroupExpenseSettlement from "./GroupExpenseSettlement";
+import BookingsSuperPack from "./BookingsSuperPack";
 import PostTripFeedbackPack from "./PostTripFeedbackPack";
 import BookingUtilityPack from "./BookingUtilityPack";
 import SkeletonCards from "@/components/common/SkeletonCards";
@@ -437,6 +438,9 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
 
                 {/* Supabase-backed Group Expense Settlement (minimum-transfer math) */}
                 {!isCancelled && <GroupExpenseSettlement booking={b} />}
+
+                {/* Highway Helplines, Pickup RSVP, Photo Album Link, Custom % Split & Deviation Report */}
+                {!isCancelled && <BookingsSuperPack booking={b} />}
 
                 {/* #6 Share Receipt, #7 Driver Tip Helper & #8 Lost & Found Quick Report */}
                 {!isCancelled && <PostTripFeedbackPack booking={b} />}

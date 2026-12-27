@@ -43,6 +43,7 @@ import FareAlertAndAddonsCard from "./FareAlertAndAddonsCard";
 import SmartTripExtrasPack from "./SmartTripExtrasPack";
 import RouteWeatherCard from "./RouteWeatherCard";
 import RouteFuelStopsCard from "./RouteFuelStopsCard";
+import TripPlanningSuperPack from "./TripPlanningSuperPack";
 import PlaceAutocompleteInput from "@/components/common/PlaceAutocompleteInput";
 import TripProposalModal from "./TripProposalModal";
 import { buildPlanShareText } from "@/lib/shareItinerary";
@@ -1250,6 +1251,15 @@ export default function PlanTripView({
                 setStops((prev) => [...prev, stopName]);
               }
             }}
+          />
+
+          {/* More Planning Tools: Convoy Bundle, Master List, Festival Alert, One-Way vs Round & Packing List */}
+          <TripPlanningSuperPack
+            distanceKm={distanceKm}
+            startDate={startDate}
+            destination={destination}
+            estimatedTotal={partnerEstimate.total}
+            isRoundTrip={!circuitType.toLowerCase().includes("one-way")}
           />
 
           {/* Nearby Budget Hotels Helper (strictly user-entered budget + live Google Maps link) */}

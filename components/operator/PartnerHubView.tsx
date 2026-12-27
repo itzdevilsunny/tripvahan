@@ -30,6 +30,7 @@ import PartnerGrowthPack from "./PartnerGrowthPack";
 import PartnerIntelligencePack from "./PartnerIntelligencePack";
 import PartnerWinRateCard from "./PartnerWinRateCard";
 import EmptyLegMatchesCard from "./EmptyLegMatchesCard";
+import PartnerSuperPack from "./PartnerSuperPack";
 import AuthModal from "@/components/common/AuthModal";
 import TripChatModal from "@/components/common/TripChatModal";
 import {
@@ -618,6 +619,9 @@ export default function PartnerHubView() {
 
       {/* 5.3 Automated Empty-Leg Return Matches */}
       <EmptyLegMatchesCard />
+
+      {/* 5.4 Vehicle Health Traffic-Light, Leaderboard, Dispatch Nudge & Fuel Expense Log */}
+      <PartnerSuperPack vehicles={vehicles} bookings={bookings} />
 
       {/* 5a. 14-Day Fleet Availability Calendar */}
       <FleetAvailabilityBoard vehicles={vehicles} bookings={bookings} />
