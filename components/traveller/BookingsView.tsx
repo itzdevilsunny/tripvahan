@@ -38,6 +38,7 @@ import BookingStatusStepper from "./BookingStatusStepper";
 import ChauffeurProfileCard from "./ChauffeurProfileCard";
 import TripChecklistExpenses from "./TripChecklistExpenses";
 import GroupPaymentTracker from "./GroupPaymentTracker";
+import PostTripFeedbackPack from "./PostTripFeedbackPack";
 import SkeletonCards from "@/components/common/SkeletonCards";
 import BookingStatementBar from "./BookingStatementBar";
 
@@ -427,6 +428,9 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
                 {!isCancelled && (
                   <GroupPaymentTracker bookingId={b.id} totalAmountInr={b.total_amount} />
                 )}
+
+                {/* #6 Share Receipt, #7 Driver Tip Helper & #8 Lost & Found Quick Report */}
+                {!isCancelled && <PostTripFeedbackPack booking={b} />}
 
                 {/* Family & Women Safety / SOS Card (active journeys only) */}
                 {!isCancelled && <SafetySosCard booking={b} />}

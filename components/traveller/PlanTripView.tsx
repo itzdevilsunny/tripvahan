@@ -40,6 +40,7 @@ import SavedRoutesBar from "./SavedRoutesBar";
 import HillRoadAdvisory from "./HillRoadAdvisory";
 import NearbyBudgetHotelsCard from "./NearbyBudgetHotelsCard";
 import FareAlertAndAddonsCard from "./FareAlertAndAddonsCard";
+import SmartTripExtrasPack from "./SmartTripExtrasPack";
 import PlaceAutocompleteInput from "@/components/common/PlaceAutocompleteInput";
 import TripProposalModal from "./TripProposalModal";
 import { buildPlanShareText } from "@/lib/shareItinerary";
@@ -1203,6 +1204,24 @@ export default function PlanTripView({
             startDate={startDate}
             paxCount={totalPax}
             luggageBags={totalBags}
+          />
+
+          {/* Smart Extras: Duration Presets, Luggage Meter, Night Safety, CO2 Estimate & Fleet Note */}
+          <SmartTripExtrasPack
+            distanceKm={distanceKm}
+            totalPax={totalPax}
+            totalBags={totalBags}
+            pickupTime={pickupTime}
+            matchedVehicle={matchedVehicle}
+            onSelectDurationPreset={(label, days) => {
+              setDuration(label);
+              const base = new Date(startDate);
+              if (!Number.isNaN(base.getTime())) {
+                const end = new Date(base);
+                end.setDate(end.getDate() + Math.max(0, days - 1));
+                setEndDate(end.toISOString().slice(0, 10));
+              }
+            }}
           />
 
           {/* Smart Hill-Road & Season Safety Advisory */}
