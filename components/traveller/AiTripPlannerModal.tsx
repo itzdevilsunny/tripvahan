@@ -22,7 +22,11 @@ import {
   Minimize2,
   Copy,
   Check,
+  CloudSun,
+  Fuel,
+  Share2,
 } from "lucide-react";
+import { useAuth } from "@/lib/authContext";
 import type {
   AiEngine,
   VehicleRecommendation,
@@ -275,6 +279,7 @@ export default function AiTripPlannerModal({
   onNavigateTab,
   activeTripContext,
 }: AiTripPlannerModalProps) {
+  const { profile } = useAuth();
   const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_WELCOME]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -283,6 +288,9 @@ export default function AiTripPlannerModal({
   const [isListening, setIsListening] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  const [speechRate, setSpeechRate] = useState<number>(1.0);
+  const [muteAutoSpeak, setMuteAutoSpeak] = useState<boolean>(false);
+  const [showContextBanner, setShowContextBanner] = useState<boolean>(true);
   const [expandedFleetIds, setExpandedFleetIds] = useState<Record<string, boolean>>({});
   const [isExpanded, setIsExpanded] = useState(false);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
@@ -458,6 +466,7 @@ export default function AiTripPlannerModal({
 
   const handleToggleVoiceInput = () => {
     setVoiceNote(null);
+    stopSpeech(); // Interrupt active TTS immediately for continuous voice chat
     if (isListening) {
       stopListening();
       return;
@@ -584,7 +593,7 @@ export default function AiTripPlannerModal({
       const u = new SpeechSynthesisUtterance(chunks[idx++]);
       u.lang = matchedVoice?.lang || targetLang;
       if (matchedVoice) u.voice = matchedVoice;
-      u.rate = 0.98;
+      u.rate = speechRate;
       u.onend = () => speakNext();
       u.onerror = () => setSpeakingMsgId(null);
       window.speechSynthesis.speak(u);
@@ -643,7 +652,7 @@ export default function AiTripPlannerModal({
         fleet_comparison: Array.isArray(json?.fleet_comparison) ? json.fleet_comparison : null,
         quick_actions: Array.isArray(json?.quick_actions) ? json.quick_actions : [],
       };
-      const shouldSpeak = autoVoice && lastInputWasVoiceRef.current;
+      const shouldSpeak = autoVoice && !muteAutoSpeak && lastInputWasVoiceRef.current;
       lastInputWasVoiceRef.current = false;
       setMessages((prev) => [...prev, assistantMsg]);
       if (shouldSpeak) {
@@ -657,6 +666,109 @@ export default function AiTripPlannerModal({
     }
   };
   sendMessageRef.current = sendMessage;
+
+  const handleShareChatWhatsApp = () => {
+    const summary = messages
+      .filter((m) => m.id !== "welcome")
+      .slice(-6)
+      .map((m) => `${m.role === "user" ? "Q" : "Desk"}: ${m.content.replace(/\*\*/g, "").slice(0, 260)}`)
+      .join("\n\n");
+    const text = summary
+      ? `Tripvahan Desk Summary\n\n${summary}`
+      : "Tripvahan — Outstation Group Travel & Verified Yellow-Plate Cab Marketplace";
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  };
+
+  const handleLiveWeatherCheck = async (originCity: string, destCity: string, stopsList: string[] = []) => {
+    setLoading(true);
+    try {
+      const places = [originCity, ...stopsList.slice(0, 2), destCity].filter(Boolean).join(",");
+      const res = await fetch(`/api/route-weather?places=${encodeURIComponent(places)}`);
+      const json = await res.json();
+      if (!res.ok || !Array.isArray(json.waypoints)) {
+        setMessages((prev) => [
+          ...prev,
+          { id: `w_${Date.now()}`, role: "assistant", content: json.error || "Live weather unavailable right now." },
+        ]);
+        return;
+      }
+      const lines = json.waypoints.map(
+        (w: any) => `- **${w.place}**: ${w.temperatureC}°C, ${w.condition}, Wind ${w.windSpeedKmh} km/h — ${w.advisory}`
+      );
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `w_${Date.now()}`,
+          role: "assistant",
+          content: `Live route weather (**Open-Meteo**):\n${lines.join("\n")}`,
+        },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        { id: `w_${Date.now()}`, role: "assistant", content: "Unable to reach Open-Meteo weather right now." },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLiveFuelCheck = async (originCity: string, destCity: string) => {
+    setLoading(true);
+    try {
+      const res = await fetch(
+        `/api/route-fuel-stops?origin=${encodeURIComponent(originCity)}&destination=${encodeURIComponent(destCity)}&type=all`
+      );
+      const json = await res.json();
+      if (!res.ok || !Array.isArray(json.stops)) {
+        setMessages((prev) => [
+          ...prev,
+          { id: `f_${Date.now()}`, role: "assistant", content: json.error || "Fuel/CNG/EV lookup unavailable right now." },
+        ]);
+        return;
+      }
+      if (json.stops.length === 0) {
+        setMessages((prev) => [
+          ...prev,
+          { id: `f_${Date.now()}`, role: "assistant", content: `No mapped Fuel/CNG/EV stops found near the midpoint of **${originCity} → ${destCity}**.` },
+        ]);
+        return;
+      }
+      const lines = json.stops.slice(0, 6).map(
+        (s: any) => `- **${s.name}** (${String(s.kind).toUpperCase()}) — ${s.mapsUrl}`
+      );
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `f_${Date.now()}`,
+          role: "assistant",
+          content: `Live Highway Fuel / CNG / EV stops (**${originCity} → ${destCity}**):\n${lines.join("\n")}`,
+        },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        { id: `f_${Date.now()}`, role: "assistant", content: "Unable to reach OpenStreetMap Overpass right now." },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const roleChips =
+    profile?.role === "operator"
+      ? [
+          { label: "Empty-Leg Matches", text: "How do empty leg return matches work?" },
+          { label: "Win-Rate Tips", text: "Explain quote win rate analytics" },
+          { label: "Odometer Photos", text: "How to upload odometer photos in trip sheet?" },
+        ]
+      : profile?.role === "admin"
+      ? [
+          { label: "Compliance & Expiry", text: "How does operator document verification work?" },
+          { label: "GST Invoices", text: "How are sequential GST invoice PDFs generated?" },
+          { label: "Live GPS Check", text: "How does live driver GPS tracking work?" },
+        ]
+      : STARTER_PROMPTS_BY_LANG[language];
 
   const handleApplyDraft = (plan: TransferredAiPlan) => {
     onTransferToForm(plan);
@@ -757,6 +869,15 @@ export default function AiTripPlannerModal({
           </button>
           <button
             type="button"
+            onClick={handleShareChatWhatsApp}
+            title="Share chat summary on WhatsApp"
+            aria-label="Share chat summary on WhatsApp"
+            className="w-7 h-7 rounded-lg bg-[#2A3942] hover:bg-[#374751] text-[#AEBAC1] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
             onClick={handleResetChat}
             title="New conversation"
             aria-label="New conversation"
@@ -775,10 +896,29 @@ export default function AiTripPlannerModal({
         </div>
       </div>
 
-      {/* Topic Shortcuts — wrapped cleanly, zero clipping or white scrollbar */}
+      {/* Pinned Active Trip Context Banner */}
+      {showContextBanner && activeTripContext && (activeTripContext.origin || activeTripContext.destination) && (
+        <div className="px-3 py-1.5 bg-[#0B141A] border-b border-[#222D34] flex items-center justify-between gap-2 text-[10px] text-[#AEBAC1] shrink-0">
+          <span className="truncate">
+            Active Trip: <strong className="text-[#00A884]">{activeTripContext.origin || "?"} → {activeTripContext.destination || "?"}</strong>
+            {activeTripContext.travellers_count ? ` · ${activeTripContext.travellers_count} pax` : ""}
+            {activeTripContext.duration ? ` · ${activeTripContext.duration}` : ""}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowContextBanner(false)}
+            className="text-[#8696A0] hover:text-white cursor-pointer"
+            aria-label="Dismiss active trip context"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        </div>
+      )}
+
+      {/* Topic Shortcuts — Role-Aware (Traveller / Partner / Admin) */}
       {messages.length <= 1 && (
         <div className="px-3 py-2 bg-[#111B21] border-b border-[#222D34] flex flex-wrap items-center gap-1.5 shrink-0">
-          {STARTER_PROMPTS_BY_LANG[language].map((chip) => (
+          {roleChips.map((chip) => (
             <button
               key={chip.label}
               type="button"
@@ -916,6 +1056,40 @@ export default function AiTripPlannerModal({
                       <span>Use This Trip Plan</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
+                    <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleLiveWeatherCheck(
+                            msg.draft_plan!.origin,
+                            msg.draft_plan!.destination,
+                            msg.draft_plan!.stops
+                          )
+                        }
+                        className="py-1.5 px-2 rounded-lg bg-[#111B21] hover:bg-[#2A3942] border border-[#2A3942] text-[10px] font-semibold text-[#E9EDEF] inline-flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <CloudSun className="w-3 h-3 text-[#00A884]" /> Weather
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleLiveFuelCheck(msg.draft_plan!.origin, msg.draft_plan!.destination)
+                        }
+                        className="py-1.5 px-2 rounded-lg bg-[#111B21] hover:bg-[#2A3942] border border-[#2A3942] text-[10px] font-semibold text-[#E9EDEF] inline-flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Fuel className="w-3 h-3 text-[#00A884]" /> Fuel/EV
+                      </button>
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                          `budget hotels near ${msg.draft_plan!.destination}`
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="py-1.5 px-2 rounded-lg bg-[#111B21] hover:bg-[#2A3942] border border-[#2A3942] text-[10px] font-semibold text-[#E9EDEF] inline-flex items-center justify-center gap-1"
+                      >
+                        <MapPin className="w-3 h-3 text-[#00A884]" /> Hotels
+                      </a>
+                    </div>
                   </div>
                 )}
 
@@ -1061,7 +1235,7 @@ export default function AiTripPlannerModal({
 
       {/* Matte Dark Composer */}
       <div className="bg-[#202C33] border-t border-[#2A3942] shrink-0">
-        <div className="px-3.5 pt-2 flex items-center justify-between gap-2 text-[10px]">
+        <div className="px-3.5 pt-2 flex flex-wrap items-center justify-between gap-2 text-[10px]">
           <button
             type="button"
             onClick={() => setAutoVoice((v) => !v)}
@@ -1072,17 +1246,48 @@ export default function AiTripPlannerModal({
             }`}
             title="Auto-send voice transcript and speak reply aloud"
           >
-            {autoVoice ? "Hands-Free Voice: ON (auto-send + reply)" : "Hands-Free Voice: OFF"}
+            {autoVoice ? "Hands-Free: ON" : "Hands-Free: OFF"}
           </button>
-          {speakingMsgId && (
+          <div className="flex items-center gap-1">
+            {[0.9, 1.0, 1.25].map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setSpeechRate(r)}
+                className={`px-1.5 py-0.5 rounded-md border text-[10px] font-semibold cursor-pointer ${
+                  speechRate === r
+                    ? "bg-[#00A884] text-[#0B141A] border-[#00A884]"
+                    : "bg-[#111B21] text-[#8696A0] border-[#2A3942]"
+                }`}
+              >
+                {r}×
+              </button>
+            ))}
             <button
               type="button"
-              onClick={stopSpeech}
-              className="text-[#00A884] hover:underline font-semibold cursor-pointer"
+              onClick={() => {
+                setMuteAutoSpeak((m) => !m);
+                if (!muteAutoSpeak) stopSpeech();
+              }}
+              className={`px-1.5 py-0.5 rounded-md border text-[10px] font-semibold cursor-pointer ${
+                muteAutoSpeak
+                  ? "bg-amber-900/60 text-amber-200 border-amber-600/60"
+                  : "bg-[#111B21] text-[#AEBAC1] border-[#2A3942]"
+              }`}
+              title="Mute/unmute auto voice replies"
             >
-              Stop Voice
+              {muteAutoSpeak ? "Muted" : "Audio"}
             </button>
-          )}
+            {speakingMsgId && (
+              <button
+                type="button"
+                onClick={stopSpeech}
+                className="text-[#00A884] hover:underline font-semibold cursor-pointer ml-1"
+              >
+                Stop
+              </button>
+            )}
+          </div>
         </div>
         {voiceNote && (
           <div className="px-3.5 pt-2 text-[11px] font-medium text-[#00A884] flex items-center justify-between gap-2">
