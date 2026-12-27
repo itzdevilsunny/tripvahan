@@ -25,6 +25,9 @@ import {
   CloudSun,
   Fuel,
   Share2,
+  Download,
+  Pencil,
+  ArrowDown,
 } from "lucide-react";
 import { useAuth } from "@/lib/authContext";
 import type {
@@ -294,6 +297,8 @@ export default function AiTripPlannerModal({
   const [expandedFleetIds, setExpandedFleetIds] = useState<Record<string, boolean>>({});
   const [isExpanded, setIsExpanded] = useState(false);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+  const [showJumpLatest, setShowJumpLatest] = useState(false);
+  const chatBodyRef = useRef<HTMLDivElement | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
 
   // #1 Restore persisted conversation history on mount
@@ -667,6 +672,31 @@ export default function AiTripPlannerModal({
   };
   sendMessageRef.current = sendMessage;
 
+  const handleDownloadTxt = () => {
+    const lines = messages
+      .filter((m) => m.id !== "welcome")
+      .map((m) => `${m.role === "user" ? "YOU" : "TRIPVAHAN DESK"}:\n${m.content.replace(/\*\*/g, "")}\n`);
+    const content = lines.length > 0
+      ? `Tripvahan Desk — Offline Trip Notes\nExported: ${new Date().toLocaleString("en-IN")}\n\n${lines.join("\n")}`
+      : "Tripvahan Desk — No messages yet.";
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `tripvahan-desk-notes-${new Date().toISOString().slice(0, 10)}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const SLASH_COMMANDS = [
+    { cmd: "/weather", desc: "Live Open-Meteo route weather", prompt: "What is the weather along Delhi to Manali?" },
+    { cmd: "/fuel", desc: "Highway Fuel / CNG / EV stops", prompt: "How to find CNG and EV stops on my route?" },
+    { cmd: "/budget", desc: "Compare cab budgets", prompt: "Compare SUV vs Tempo for 6 pax 3 days" },
+    { cmd: "/hotel", desc: "Nearby budget hotels on Maps", prompt: "Suggest budget hotels near Jaipur under 1500 for 4 people" },
+    { cmd: "/gst", desc: "Download GST Invoice PDF", prompt: "How do I download GST invoice PDF?" },
+    { cmd: "/sos", desc: "Family Safety & SOS", prompt: "How does Safety and SOS work?" },
+  ];
+
   const handleShareChatWhatsApp = () => {
     const summary = messages
       .filter((m) => m.id !== "welcome")
@@ -869,6 +899,15 @@ export default function AiTripPlannerModal({
           </button>
           <button
             type="button"
+            onClick={handleDownloadTxt}
+            title="Download offline .txt notes"
+            aria-label="Download offline notes"
+            className="w-7 h-7 rounded-lg bg-[#2A3942] hover:bg-[#374751] text-[#AEBAC1] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <Download className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
             onClick={handleShareChatWhatsApp}
             title="Share chat summary on WhatsApp"
             aria-label="Share chat summary on WhatsApp"
@@ -934,7 +973,13 @@ export default function AiTripPlannerModal({
 
       {/* Matte Dark Chat Area */}
       <div
-        className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-[#0B141A]"
+        ref={chatBodyRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+          setShowJumpLatest(distFromBottom > 140);
+        }}
+        className="relative flex-1 overflow-y-auto p-3.5 space-y-3 bg-[#0B141A]"
         style={{
           backgroundImage:
             "radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px)",
@@ -1008,13 +1053,50 @@ export default function AiTripPlannerModal({
                     </div>
                   )}
                   {isUser ? (
-                    <p className="leading-relaxed">{msg.content}</p>
+                    <div className="space-y-1">
+                      <p className="leading-relaxed">{msg.content}</p>
+                      <button
+                        type="button"
+                        onClick={() => setInput(msg.content)}
+                        title="Edit & resend"
+                        className="inline-flex items-center gap-1 text-[10px] text-[#AEBAC1] hover:text-white cursor-pointer"
+                      >
+                        <Pencil className="w-2.5 h-2.5" /> Edit
+                      </button>
+                    </div>
                   ) : (
                     msg.content.split("\n").map((line, i) =>
                       line.trim() ? renderFormattedLine(line, i) : <div key={i} className="h-1" />
                     )
                   )}
                 </div>
+
+                {/* Reply Rewrite Pills (Shorter / Hindi / Hinglish) */}
+                {!isUser && msg.id !== "welcome" && !loading && (
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => sendMessage(`Summarize this in 2 short bullet points: ${msg.content.slice(0, 260)}`)}
+                      className="text-[10px] px-2 py-0.5 rounded-full bg-[#111B21] border border-[#2A3942] text-[#8696A0] hover:border-[#00A884] hover:text-[#00A884] cursor-pointer"
+                    >
+                      Shorter
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => sendMessage(`Translate this into simple Hindi: ${msg.content.slice(0, 260)}`)}
+                      className="text-[10px] px-2 py-0.5 rounded-full bg-[#111B21] border border-[#2A3942] text-[#8696A0] hover:border-[#00A884] hover:text-[#00A884] cursor-pointer"
+                    >
+                      हिंदी
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => sendMessage(`Explain this in easy Hinglish: ${msg.content.slice(0, 260)}`)}
+                      className="text-[10px] px-2 py-0.5 rounded-full bg-[#111B21] border border-[#2A3942] text-[#8696A0] hover:border-[#00A884] hover:text-[#00A884] cursor-pointer"
+                    >
+                      Hinglish
+                    </button>
+                  </div>
+                )}
 
                 {/* Inline Draft Trip Card */}
                 {!isUser && msg.draft_plan && (
@@ -1233,6 +1315,43 @@ export default function AiTripPlannerModal({
         <div ref={scrollEndRef} />
       </div>
 
+      {/* Jump to Latest Pill when scrolled up */}
+      {showJumpLatest && (
+        <div className="px-3.5 py-1 bg-[#0B141A] flex justify-end shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              scrollEndRef.current?.scrollIntoView({ behavior: "smooth" });
+              setShowJumpLatest(false);
+            }}
+            className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-[#202C33] border border-[#00A884]/50 text-[#00A884] inline-flex items-center gap-1 cursor-pointer shadow-xs"
+          >
+            <ArrowDown className="w-3 h-3" /> Latest
+          </button>
+        </div>
+      )}
+
+      {/* Slash Command Quick Menu (shown when input starts with "/") */}
+      {input.startsWith("/") && (
+        <div className="px-2.5 py-1.5 bg-[#111B21] border-t border-[#2A3942] flex flex-wrap gap-1.5 shrink-0">
+          {SLASH_COMMANDS.filter((c) => c.cmd.startsWith(input.trim().toLowerCase().split(" ")[0])).map((c) => (
+            <button
+              key={c.cmd}
+              type="button"
+              onClick={() => {
+                setInput("");
+                sendMessage(c.prompt);
+              }}
+              className="text-[10px] px-2.5 py-1 rounded-lg bg-[#202C33] hover:bg-[#005C4B] border border-[#2A3942] text-[#E9EDEF] cursor-pointer"
+              title={c.desc}
+            >
+              <span className="font-bold text-[#00A884]">{c.cmd}</span>{" "}
+              <span className="text-[#8696A0]">· {c.desc}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Matte Dark Composer */}
       <div className="bg-[#202C33] border-t border-[#2A3942] shrink-0">
         <div className="px-3.5 pt-2 flex flex-wrap items-center justify-between gap-2 text-[10px]">
@@ -1328,12 +1447,21 @@ export default function AiTripPlannerModal({
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowUp" && !input.trim()) {
+                const lastUser = [...messages].reverse().find((m) => m.role === "user");
+                if (lastUser) {
+                  e.preventDefault();
+                  setInput(lastUser.content);
+                }
+              }
+            }}
             placeholder={
               language === "hi"
-                ? "बोलें या लिखें..."
+                ? "बोलें, लिखें या / दबाएं..."
                 : language === "hinglish"
-                ? "Bolo ya likho..."
-                : "Type a message..."
+                ? "Bolo, likho ya / dabao..."
+                : "Type a message or / for commands..."
             }
             maxLength={1000}
             className="flex-1 text-xs px-3.5 py-2.5 rounded-full bg-[#2A3942] text-[#E9EDEF] placeholder:text-[#8696A0] focus:outline-none focus:ring-1 focus:ring-[#00A884]"
