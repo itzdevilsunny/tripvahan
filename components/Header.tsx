@@ -173,7 +173,8 @@ export default function Header({
 
           {/* Right side controls: List Your Fleet, Admin Notification Bell, Settings, Auth / Profile */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {currentRole !== "operator" && currentRole !== "admin" && (
+            {/* Show "List Your Fleet" only to signed-out visitors; signed-in users switch workspaces inside Profile */}
+            {!user && currentRole !== "operator" && currentRole !== "admin" && (
               <button
                 type="button"
                 onClick={() => setShowAuthModal(true)}
