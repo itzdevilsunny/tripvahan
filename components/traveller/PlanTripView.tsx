@@ -37,6 +37,7 @@ import DayWiseSlabCard from "./DayWiseSlabCard";
 import ConvoyAndCorridorPanel from "./ConvoyAndCorridorPanel";
 import DayItineraryBuilder from "./DayItineraryBuilder";
 import SavedRoutesBar from "./SavedRoutesBar";
+import HillRoadAdvisory from "./HillRoadAdvisory";
 import TripProposalModal from "./TripProposalModal";
 import { buildPlanShareText } from "@/lib/shareItinerary";
 import AiTripPlannerModal, {
@@ -1170,6 +1171,14 @@ export default function PlanTripView({
             startDate={startDate}
             paxCount={totalPax}
             luggageBags={totalBags}
+          />
+
+          {/* Smart Hill-Road & Season Safety Advisory */}
+          <HillRoadAdvisory
+            origin={origin}
+            destination={destination}
+            stops={stops}
+            startDate={startDate}
           />
 
           {/* #4 Day-by-Day Visual Itinerary Builder */}

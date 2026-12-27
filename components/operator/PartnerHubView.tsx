@@ -21,6 +21,7 @@ import { VEHICLE_IMAGES, getDestinationImage, getVehicleImage } from "@/lib/medi
 import QuoteSubmitterModal from "./QuoteSubmitterModal";
 import OperatorDocumentManager from "./OperatorDocumentManager";
 import TripSheetModal from "./TripSheetModal";
+import VehicleMaintenanceCard from "./VehicleMaintenanceCard";
 import PartnerRateCardEditor from "./PartnerRateCardEditor";
 import SavedDriversPanel from "./SavedDriversPanel";
 import PartnerEarningsLedger from "./PartnerEarningsLedger";
@@ -707,6 +708,9 @@ export default function PartnerHubView() {
           onClose={() => setChatBooking(null)}
         />
       )}
+
+      {/* Vehicle Maintenance & Service Reminders */}
+      {user && <VehicleMaintenanceCard />}
 
       {/* #8 Shareable Fleet Brochure Card */}
       {user && (

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import FinalBillMeter from "./FinalBillMeter";
+import DriverBataCard from "./DriverBataCard";
 import {
   Calculator,
   CheckCircle2,
@@ -539,6 +540,7 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                     closingOdo={odoEnd}
                     hindi={hi}
                   />
+                  <DriverBataCard hindi={hi} />
                   <button
                     type="submit"
                     disabled={submitting}
