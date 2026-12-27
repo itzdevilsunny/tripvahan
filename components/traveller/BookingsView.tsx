@@ -39,6 +39,7 @@ import ChauffeurProfileCard from "./ChauffeurProfileCard";
 import TripChecklistExpenses from "./TripChecklistExpenses";
 import GroupPaymentTracker from "./GroupPaymentTracker";
 import PostTripFeedbackPack from "./PostTripFeedbackPack";
+import BookingUtilityPack from "./BookingUtilityPack";
 import SkeletonCards from "@/components/common/SkeletonCards";
 import BookingStatementBar from "./BookingStatementBar";
 
@@ -431,6 +432,9 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
 
                 {/* #6 Share Receipt, #7 Driver Tip Helper & #8 Lost & Found Quick Report */}
                 {!isCancelled && <PostTripFeedbackPack booking={b} />}
+
+                {/* Calendar Export (.ics), Share My Ride, EN/Hindi Print & Refund Calculator */}
+                {!isCancelled && <BookingUtilityPack booking={b} />}
 
                 {/* Family & Women Safety / SOS Card (active journeys only) */}
                 {!isCancelled && <SafetySosCard booking={b} />}

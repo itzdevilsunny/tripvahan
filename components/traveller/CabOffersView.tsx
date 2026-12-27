@@ -34,6 +34,7 @@ import TripChatModal from "@/components/common/TripChatModal";
 import GroupShareBar from "@/components/common/GroupShareBar";
 import GroupFareSplitCard from "@/components/common/GroupFareSplitCard";
 import OffersInsightsBar from "./OffersInsightsBar";
+import OperatorProfileDrawer from "./OperatorProfileDrawer";
 import SkeletonCards from "@/components/common/SkeletonCards";
 import { buildOffersShareText } from "@/lib/shareItinerary";
 import {
@@ -69,6 +70,7 @@ export default function CabOffersView({
   const [revisingQuote, setRevisingQuote] = useState<Quotation | null>(null);
   const [reviewsQuote, setReviewsQuote] = useState<Quotation | null>(null);
   const [chatQuote, setChatQuote] = useState<Quotation | null>(null);
+  const [profileQuote, setProfileQuote] = useState<Quotation | null>(null);
   const [revisions, setRevisions] = useState<QuoteRevisionRequest[]>([]);
   const [revisionNotice, setRevisionNotice] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -528,9 +530,14 @@ export default function CabOffersView({
                 {/* Card Content Body */}
                 <div className="p-4 sm:p-5 space-y-3.5">
                   <div>
-                    <h3 className="font-bold text-[#172B2A] text-base sm:text-lg leading-snug">
+                    <button
+                      type="button"
+                      onClick={() => setProfileQuote(quote)}
+                      className="text-left font-bold text-[#172B2A] hover:text-[#075E54] text-base sm:text-lg leading-snug hover:underline cursor-pointer transition-colors"
+                      title="View verified operator profile"
+                    >
                       {quote.operator_name}
-                    </h3>
+                    </button>
                     <p className="text-xs text-[#718096] mt-0.5">
                       {quote.vehicle_name} · {quote.model_year}
                     </p>
@@ -867,6 +874,15 @@ export default function CabOffersView({
             setRevisionNotice(`Revision request sent to ${name}.`);
             window.setTimeout(() => setRevisionNotice(null), 4000);
           }}
+        />
+      )}
+
+      {/* Verified Operator Quick Profile Drawer */}
+      {profileQuote && (
+        <OperatorProfileDrawer
+          quotation={profileQuote}
+          onClose={() => setProfileQuote(null)}
+          onSelect={(q) => onSelectQuotation(q)}
         />
       )}
 

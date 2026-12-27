@@ -27,6 +27,7 @@ import SavedDriversPanel from "./SavedDriversPanel";
 import PartnerEarningsLedger from "./PartnerEarningsLedger";
 import FleetAvailabilityBoard from "./FleetAvailabilityBoard";
 import PartnerGrowthPack from "./PartnerGrowthPack";
+import PartnerIntelligencePack from "./PartnerIntelligencePack";
 import AuthModal from "@/components/common/AuthModal";
 import TripChatModal from "@/components/common/TripChatModal";
 import {
@@ -606,6 +607,9 @@ export default function PartnerHubView() {
 
       {/* 5. Partner Growth Pack: Monthly Revenue Target & Quick Driver Dispatch Copy */}
       <PartnerGrowthPack bookings={bookings} />
+
+      {/* 5.1 Real Fleet Utilization & Avg Booking Value */}
+      <PartnerIntelligencePack vehicles={vehicles} bookings={bookings} />
 
       {/* 5a. 14-Day Fleet Availability Calendar */}
       <FleetAvailabilityBoard vehicles={vehicles} bookings={bookings} />

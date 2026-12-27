@@ -13,6 +13,7 @@ import {
 import { Quotation, TripRequest, Vehicle } from "@/lib/types";
 import { dataService } from "@/lib/dataService";
 import { useAuth } from "@/lib/authContext";
+import QuoteConflictBanner from "./QuoteConflictBanner";
 import { useToast } from "@/components/common/ToastProvider";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import {
@@ -666,6 +667,11 @@ export default function QuoteSubmitterModal({
 
           {/* Action Bar */}
           <div className="pt-2 space-y-2.5">
+            <QuoteConflictBanner
+              startDate={tripRequest.start_date}
+              endDate={tripRequest.end_date}
+              vehicleReg={selectedVehicle?.registration_number}
+            />
             <div className="text-[11px] text-[#718096] flex items-center justify-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-[#075E54]" />
               Binding quote: 100% honest pricing guarantee. No hidden surcharges.
