@@ -320,7 +320,11 @@ export default function AiTripPlannerModal({
     setCopiedMsgId(msg.id);
     setTimeout(() => setCopiedMsgId((prev) => (prev === msg.id ? null : prev)), 2000);
   };
+  const [autoVoice, setAutoVoice] = useState<boolean>(true);
   const recognitionRef = useRef<any>(null);
+  const voiceTranscriptRef = useRef<string>("");
+  const lastInputWasVoiceRef = useRef<boolean>(false);
+  const sendMessageRef = useRef<(text?: string) => void>(() => {});
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
   const dragRef = useRef<{
@@ -478,13 +482,15 @@ export default function AiTripPlannerModal({
 
       let baseText = input.trim();
       if (baseText) baseText += " ";
+      voiceTranscriptRef.current = "";
+      lastInputWasVoiceRef.current = true;
 
       rec.onstart = () => {
         setIsListening(true);
         setVoiceNote(
           language === "auto"
-            ? `Listening (${rec.lang === "hi-IN" ? "हिंदी" : "EN / Hinglish"})...`
-            : langMeta.hint
+            ? `Listening (${rec.lang === "hi-IN" ? "हिंदी" : "EN / Hinglish"})${autoVoice ? " · auto-send ON" : ""}...`
+            : `${langMeta.hint}${autoVoice ? " · auto-send ON" : ""}`
         );
       };
       rec.onresult = (event: any) => {
@@ -492,11 +498,15 @@ export default function AiTripPlannerModal({
         for (let i = 0; i < event.results.length; i++) {
           transcript += event.results[i][0]?.transcript || "";
         }
-        setInput(`${baseText}${transcript}`.trim());
+        const combined = `${baseText}${transcript}`.trim();
+        voiceTranscriptRef.current = combined;
+        setInput(combined);
       };
       rec.onerror = (event: any) => {
         setIsListening(false);
         recognitionRef.current = null;
+        voiceTranscriptRef.current = "";
+        lastInputWasVoiceRef.current = false;
         if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
           setVoiceNote("Microphone permission denied. Allow mic access in browser settings.");
         } else if (event?.error === "no-speech") {
@@ -512,6 +522,16 @@ export default function AiTripPlannerModal({
       rec.onend = () => {
         setIsListening(false);
         recognitionRef.current = null;
+        const spoken = voiceTranscriptRef.current.trim();
+        voiceTranscriptRef.current = "";
+        if (autoVoice && spoken.length >= 2) {
+          setVoiceNote(
+            /[\u0900-\u097F]/.test(spoken)
+              ? "Auto-sending your voice message..."
+              : "Sending your voice message..."
+          );
+          sendMessageRef.current(spoken);
+        }
       };
       recognitionRef.current = rec;
       rec.start();
@@ -623,13 +643,20 @@ export default function AiTripPlannerModal({
         fleet_comparison: Array.isArray(json?.fleet_comparison) ? json.fleet_comparison : null,
         quick_actions: Array.isArray(json?.quick_actions) ? json.quick_actions : [],
       };
+      const shouldSpeak = autoVoice && lastInputWasVoiceRef.current;
+      lastInputWasVoiceRef.current = false;
       setMessages((prev) => [...prev, assistantMsg]);
+      if (shouldSpeak) {
+        setTimeout(() => handleSpeakMessage(assistantMsg), 150);
+      }
     } catch (err: any) {
+      lastInputWasVoiceRef.current = false;
       setErrorMsg(err?.message || "Unable to reach Tripvahan Assistant.");
     } finally {
       setLoading(false);
     }
   };
+  sendMessageRef.current = sendMessage;
 
   const handleApplyDraft = (plan: TransferredAiPlan) => {
     onTransferToForm(plan);
@@ -1034,6 +1061,29 @@ export default function AiTripPlannerModal({
 
       {/* Matte Dark Composer */}
       <div className="bg-[#202C33] border-t border-[#2A3942] shrink-0">
+        <div className="px-3.5 pt-2 flex items-center justify-between gap-2 text-[10px]">
+          <button
+            type="button"
+            onClick={() => setAutoVoice((v) => !v)}
+            className={`px-2 py-0.5 rounded-full border font-semibold cursor-pointer transition-colors ${
+              autoVoice
+                ? "bg-[#075E54] text-white border-[#00A884]"
+                : "bg-[#111B21] text-[#8696A0] border-[#2A3942]"
+            }`}
+            title="Auto-send voice transcript and speak reply aloud"
+          >
+            {autoVoice ? "Hands-Free Voice: ON (auto-send + reply)" : "Hands-Free Voice: OFF"}
+          </button>
+          {speakingMsgId && (
+            <button
+              type="button"
+              onClick={stopSpeech}
+              className="text-[#00A884] hover:underline font-semibold cursor-pointer"
+            >
+              Stop Voice
+            </button>
+          )}
+        </div>
         {voiceNote && (
           <div className="px-3.5 pt-2 text-[11px] font-medium text-[#00A884] flex items-center justify-between gap-2">
             <span className={isListening ? "animate-pulse" : ""}>{voiceNote}</span>

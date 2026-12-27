@@ -65,9 +65,9 @@ interface FleetOptionComparison {
 function detectIntent(message: string): "app_help" | "budget_analysis" | "trip_draft" {
   const lower = message.toLowerCase();
   const hasHelpWords =
-    /\b(hotel|hotels|stay|room|rooms|lodge|dharamshala|guest house|accommodation|how|explain|what is|guide|help|otp|trip sheet|review|advance|balance|razorpay|payment|cancel|atomic|booking work|navigate|where is|partner rate|compliance|document|admin|notification|shortlist|revision|tweak|gst|voucher|sos|safety|driver|kaise|kya hota|samjhao)\b/.test(
+    /\b(hotel|hotels|stay|room|rooms|lodge|dharamshala|guest house|accommodation|weather|rain|fog|heat|fuel|petrol|diesel|cng|ev|charging|gps|live location|breadcrumb|invoice|gst|sac|expense|settle|settlement|splitwise|empty leg|return leg|win rate|odometer|calendar|ics|refund|cancellation|how|explain|what is|guide|help|otp|trip sheet|review|advance|balance|razorpay|payment|cancel|atomic|booking work|navigate|where is|partner rate|compliance|document|admin|notification|shortlist|revision|tweak|voucher|sos|safety|driver|kaise|kya hota|samjhao)\b/.test(
       lower
-    ) || /(होटल|कमरा|कमरे|रुकने|कैसे|क्या है|ओटीपी|भुगतान|पेमेंट|रिव्यू|ट्रिप शीट|कैंसिल|सहायता|मदद|रेट कार्ड|डॉक्यूमेंट|सुरक्षा|जीएसटी)/.test(message);
+    ) || /(होटल|कमरा|कमरे|रुकने|मौसम|बारिश|कोहरा|पेट्रोल|डीजल|सीएनजी|चार्जिंग|जीपीएस|लोकेशन|इनवॉइस|बिल|खर्च|ओडोमीटर|रिफंड|कैसे|क्या है|ओटीपी|भुगतान|पेमेंट|रिव्यू|ट्रिप शीट|कैंसिल|सहायता|मदद|रेट कार्ड|डॉक्यूमेंट|सुरक्षा|जीएसटी)/.test(message);
   const hasRoutePattern =
     /\bfrom\b.+\bto\b|\b(delhi|jaipur|agra|manali|shimla|rishikesh|haridwar|goa|mumbai|pune|bangalore|bengaluru|ooty|udaipur|jodhpur|varanasi|chandigarh|lucknow|hyderabad|chennai|kolkata|mathura|vrindavan|dehradun|mussoorie|nainital|amritsar|ayodhya|kashi)\b.+\b(to|→|->|tak)\b|\bgolden triangle\b|\bse\b.+\btak\b/.test(
       lower
@@ -350,6 +350,66 @@ function buildStructuredHelpReply(message: string, lang: ReplyLanguage = "en"): 
       "- Direct emergency dial buttons for **Emergency `112`** and **Women Helpline `1091`**.",
     ].join("\n");
   }
+  if (lower.includes("invoice") || lower.includes("gst") || lower.includes("sac") || message.includes("इनवॉइस") || message.includes("जीएसटी") || message.includes("बिल")) {
+    return lang === "hi"
+      ? [
+          "**Sequential GST Invoice PDF (Bookings टैब में):**",
+          "- हर कन्फर्म/कम्प्लीट बुकिंग पर **GST Invoice PDF** बटन दबाते ही परमाणु क्रम संख्या (जैसे `TV/2026-27/0001`) वाला असली PDF डाउनलोड होता है।",
+          "- इसमें **SAC `996412`**, टैक्सेबल राशि और **CGST 2.5% + SGST 2.5% (कुल 5% GST)** का स्पष्ट विवरण होता है।",
+        ].join("\n")
+      : [
+          "**Sequential GST Invoice PDFs** are available on every confirmed/completed booking inside **Bookings**:",
+          "- Click **GST Invoice PDF** to generate and download a real PDF with an atomic sequential invoice number (e.g., `TV/2026-27/0001`).",
+          "- Includes **SAC `996412`**, taxable fare breakdown, and **CGST 2.5% + SGST 2.5% (5% GST)**.",
+        ].join("\n");
+  }
+  if (lower.includes("gps") || lower.includes("live location") || lower.includes("breadcrumb") || message.includes("जीपीएस") || message.includes("लोकेशन")) {
+    return lang === "hi"
+      ? [
+          "**Live Driver GPS Tracking:**",
+          "- यात्रा के दौरान ड्राइवर **Trip Sheet → Live Driver GPS Sharing** से `Start Live` या `Ping Now` दबाकर असली लोकेशन शेयर कर सकता है।",
+          "- यात्री को **Bookings → Live Driver Location** कार्ड में ताज़ा समय, स्पीड, **Open Pin (Google Maps)** और **WhatsApp Share** मिलता है।",
+        ].join("\n")
+      : [
+          "**Live Driver GPS Breadcrumbs** connect the driver and traveller in real time:",
+          "- During an active trip, the driver enables **Start Live** or clicks **Ping Now** inside the **Trip Sheet** (`EN / हिंदी`).",
+          "- Travellers see the latest coordinate, timestamp, speed, **Open Pin (Google Maps)**, and **Share** inside **Bookings → Live Driver Location**.",
+        ].join("\n");
+  }
+  if (lower.includes("weather") || lower.includes("rain") || lower.includes("fog") || lower.includes("fuel") || lower.includes("cng") || lower.includes("ev") || lower.includes("charging") || message.includes("मौसम") || message.includes("पेट्रोल") || message.includes("सीएनजी")) {
+    return lang === "hi"
+      ? [
+          "**Plan Trip** में रूट डालते ही आपको दो लाइव हाइवे टूल्स मिलते हैं:",
+          "- **Live Route Weather (Open-Meteo):** बारिश, कोहरा, तेज गर्मी और हवा की असली चेतावनी।",
+          "- **Highway Fuel / CNG / EV Stops (OpenStreetMap):** `All`, `Petrol/Diesel`, `CNG`, `EV` फ़िल्टर, Google Maps दिशा और `+ Add Stop` बटन।",
+        ].join("\n")
+      : [
+          "Inside **Plan Trip**, enter your origin and destination to use two live highway tools:",
+          "- **Live Route Weather (Open-Meteo):** Real current weather & alerts (heavy rain, fog, extreme heat, wind, mountain cold) for your waypoints.",
+          "- **Highway Fuel, CNG & EV Stops (OpenStreetMap Overpass):** Filter by `All`, `Petrol/Diesel`, `CNG`, or `EV`, open Google Maps directions, or click `+` to add as a stop.",
+        ].join("\n");
+  }
+  if (lower.includes("expense") || lower.includes("settle") || lower.includes("splitwise") || message.includes("खर्च")) {
+    return lang === "hi"
+      ? [
+          "**Group Expense Settlement (Bookings टैब में):**",
+          "- ग्रुप के साझा खर्च (टोल, खाना, फ्यूल) Supabase में सुरक्षित करें — ऐप अपने आप न्यूनतम **`From → To: ₹Amount`** ट्रांसफर निकालता है।",
+          "- एक क्लिक में **Copy** या **WhatsApp** पर सेटलमेंट लिस्ट भेजें।",
+        ].join("\n")
+      : [
+          "**Group Expense Settlement** is available inside every active booking under **Bookings**:",
+          "- Log shared group expenses (tolls, meals, fuel) with payer and participants — saved in Supabase.",
+          "- Automatically computes the **minimum number of `From → To: ₹Amount` transfers** to settle up, with **Copy** and **WhatsApp** share.",
+        ].join("\n");
+  }
+  if (lower.includes("empty leg") || lower.includes("return leg") || lower.includes("win rate") || lower.includes("odometer")) {
+    return [
+      "Here are Tripvahan's latest **Partner & Operations** tools:",
+      "- **Empty-Leg Return Matches** (`Partner Hub`): automatically pairs active bookings with open reverse-corridor trip requests (`±3 days`).",
+      "- **Quote Win-Rate Analytics** (`Partner Hub`): real submitted, won, pending quotes, Win Rate `%`, and category breakdown.",
+      "- **Odometer Photo Upload** (`Trip Sheet`, `EN / हिंदी`): upload Start & End odometer photos (`≤ 5 MB`) stored in Supabase Storage.",
+    ].join("\n");
+  }
   if (lower.includes("rate card") || lower.includes("partner") || message.includes("रेट कार्ड")) {
     return [
       lang === "hi"
@@ -416,7 +476,9 @@ Complete Tripvahan App Knowledge:
 - Plan Trip: Interactive Leaflet/OSRM route map, live stop distance ordering, day-wise 250 km/day slab helper, Group Fare Split calculator, Group Share bar (WhatsApp/Clipboard), Printable Group Proposal modal (PDF & WhatsApp), and Save Trip Draft to Settings.
 - Cab Offers: Verified yellow-plate partner quotes with expiry countdown, Side-by-Side Quote Comparison Matrix (2–4 quotes), Persistent Shortlist filter ('Shortlisted'), Request Tweak (Quote Revision modal), and Verified Post-Trip Reviews modal (real Supabase /api/reviews).
 - Bookings: 5-step progress timeline (Confirmed → Driver Assigned → Ongoing → Completed → Paid & Reviewed), OTP Trip Sheet (bilingual EN/हिंदी), 20% advance & 80% balance tracking, Family & Women Safety SOS Card (WhatsApp share + 112/1091/100/108), tiered cancellation/refund preview (>48h, 24–48h, <24h), One-Click Rebook, and Corporate GST Billing Profile in Settings.
-- Partner Hub: Vehicle registration, 5 statutory RTO compliance documents, Supabase-backed Partner Rate Cards, Saved Driver Roster in Supabase with DL expiry alerts, Quote Templates, Earnings & Payout Ledger with CSV export, and Quote Revision inbox.
+- Partner Hub: Vehicle registration, 5 statutory RTO compliance documents, Supabase-backed Partner Rate Cards (dynamic min_km_per_day slabs), Saved Driver Roster with DL expiry alerts, Quote Templates, Quote Conflict Warning, Earnings & Payout Ledger, Monthly Revenue Target, Fleet Utilization strip, Quote Win-Rate Analytics, and Automated Empty-Leg Return Matches.
+- Bookings Advanced: Live Driver GPS Breadcrumbs (watchPosition + Ping Now), Sequential GST Invoice PDFs (SAC 996412, TV/YYYY-YY/0001), Supabase-backed Group Expense Settlement (greedy minimum-transfer math), Start/End Odometer Photo Upload (EN/हिंदी), Add to Calendar (.ics), Share My Ride, EN/हिंदी Printable Summary, and Refund Policy Calculator.
+- Plan Trip Live Tools: Open-Meteo Live Route Weather Warnings, OpenStreetMap Overpass Highway Fuel/CNG/EV Stop Lookup, Nearby Budget Hotels Helper (Cab+Stay split), Dynamic min_km_per_day Slab Check, Quick Duration Presets, Luggage Fit Meter, Night-Driving Safety Check, and CO2 Pooling Estimate.
 - Admin: Verification console, Marketplace KPI overview strip, expiring-docs filter, and Admin-only top-bar notification bell.
 - Reference Rate Cards: Sedan ₹13/km (bata ₹400/day, up to 4 pax), SUV ₹19/km (bata ₹500/day, up to 6 pax), Tempo Traveller ₹28/km (bata ₹700/day, up to 16 pax), Coach ₹42/km (bata ₹1000/day, up to 40 pax), min 250 km/day.
 ${contextNote}`;
