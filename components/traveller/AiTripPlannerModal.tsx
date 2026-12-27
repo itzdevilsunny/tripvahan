@@ -213,6 +213,22 @@ function engineBadgeLabel(engine?: ChatMessage["engine"]) {
 }
 
 function renderFormattedLine(line: string, key: number) {
+  // Render standalone Google Maps links as clean clickable buttons
+  const trimmed = line.trim();
+  if (/^https:\/\/www\.google\.com\/maps\S*$/i.test(trimmed)) {
+    return (
+      <a
+        key={key}
+        href={trimmed}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1.5 mt-1 px-3 py-1.5 rounded-lg bg-[#00A884] hover:bg-[#029676] text-[#0B141A] text-[11px] font-bold transition-colors"
+      >
+        <MapPin className="w-3.5 h-3.5" />
+        Open in Google Maps ↗
+      </a>
+    );
+  }
   // Simple safe **bold** renderer (no dangerouslySetInnerHTML)
   const parts = line.split(/(\*\*[^*]+\*\*)/g);
   return (

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ShieldCheck, Phone, Languages, AlertTriangle, Check } from "lucide-react";
+import { ShieldCheck, Phone, Languages, AlertTriangle, Check, Building2 } from "lucide-react";
 import { Booking } from "@/lib/types";
 
 interface ChauffeurProfileCardProps {
@@ -53,8 +53,8 @@ export default function ChauffeurProfileCard({ booking }: ChauffeurProfileCardPr
         </div>
       </div>
 
-      {/* #5 Instant Backup Cab Guarantee */}
-      <div className="flex items-center gap-1.5 shrink-0">
+      {/* #5 Instant Backup Cab Guarantee & Find Stay Near Drop-off */}
+      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
         {booking.driver_phone && (
           <a
             href={`tel:${booking.driver_phone}`}
@@ -63,6 +63,19 @@ export default function ChauffeurProfileCard({ booking }: ChauffeurProfileCardPr
             <Phone className="w-3 h-3" /> Call
           </a>
         )}
+        <a
+          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+            `budget hotels near ${
+              booking.circuit_title.split("→").pop()?.trim() || booking.circuit_title
+            }`
+          )}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="px-2.5 py-1.5 rounded-lg bg-[#F6F7F9] hover:bg-[#DDF7ED] text-[#075E54] border border-[#E5EAF0] text-[11px] font-semibold inline-flex items-center gap-1"
+          title="Find budget hotels near your drop-off destination on Google Maps"
+        >
+          <Building2 className="w-3 h-3" /> Stay
+        </a>
         <button
           type="button"
           onClick={handleRequestBackup}

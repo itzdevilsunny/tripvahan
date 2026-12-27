@@ -65,9 +65,9 @@ interface FleetOptionComparison {
 function detectIntent(message: string): "app_help" | "budget_analysis" | "trip_draft" {
   const lower = message.toLowerCase();
   const hasHelpWords =
-    /\b(how|explain|what is|guide|help|otp|trip sheet|review|advance|balance|razorpay|payment|cancel|atomic|booking work|navigate|where is|partner rate|compliance|document|admin|notification|shortlist|revision|tweak|gst|voucher|sos|safety|driver|kaise|kya hota|samjhao)\b/.test(
+    /\b(hotel|hotels|stay|room|rooms|lodge|dharamshala|guest house|accommodation|how|explain|what is|guide|help|otp|trip sheet|review|advance|balance|razorpay|payment|cancel|atomic|booking work|navigate|where is|partner rate|compliance|document|admin|notification|shortlist|revision|tweak|gst|voucher|sos|safety|driver|kaise|kya hota|samjhao)\b/.test(
       lower
-    ) || /(कैसे|क्या है|ओटीपी|भुगतान|पेमेंट|रिव्यू|ट्रिप शीट|कैंसिल|सहायता|मदद|रेट कार्ड|डॉक्यूमेंट|सुरक्षा|जीएसटी)/.test(message);
+    ) || /(होटल|कमरा|कमरे|रुकने|कैसे|क्या है|ओटीपी|भुगतान|पेमेंट|रिव्यू|ट्रिप शीट|कैंसिल|सहायता|मदद|रेट कार्ड|डॉक्यूमेंट|सुरक्षा|जीएसटी)/.test(message);
   const hasRoutePattern =
     /\bfrom\b.+\bto\b|\b(delhi|jaipur|agra|manali|shimla|rishikesh|haridwar|goa|mumbai|pune|bangalore|bengaluru|ooty|udaipur|jodhpur|varanasi|chandigarh|lucknow|hyderabad|chennai|kolkata|mathura|vrindavan|dehradun|mussoorie|nainital|amritsar|ayodhya|kashi)\b.+\b(to|→|->|tak)\b|\bgolden triangle\b|\bse\b.+\btak\b/.test(
       lower
@@ -244,6 +244,55 @@ function buildStructuredHelpReply(message: string, lang: ReplyLanguage = "en"): 
       "- Bookings use a **20% advance** to lock the commercial vehicle, with the remaining **80% balance** tracked transparently.",
       "- Travellers can view payment status (`Pending Advance`, `Partially Paid`, `Fully Paid`) inside **Bookings**.",
       "- Payment orders and verification run server-side (no client-side tampering). Note: live Razorpay checkout requires `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` configured on the server.",
+    ].join("\n");
+  }
+  if (
+    lower.includes("hotel") ||
+    lower.includes("stay") ||
+    lower.includes("room") ||
+    lower.includes("lodge") ||
+    lower.includes("dharamshala") ||
+    lower.includes("guest house") ||
+    lower.includes("accommodation") ||
+    message.includes("होटल") ||
+    message.includes("कमरा") ||
+    message.includes("रुकने")
+  ) {
+    const paxMatch = lower.match(/(\d{1,2})\s*(?:people|pax|persons|travellers|travelers|log|लोग)/i);
+    const pax = paxMatch ? Math.max(1, Number(paxMatch[1])) : 4;
+    const rooms = Math.max(1, Math.ceil(pax / 2));
+    const budget = extractBudgetInr(message) || 1500;
+    const locMatch = message.match(/(?:near|in|at|around|paas|mein|me|के पास|में)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,&-]{2,35}?)(?=\s+(?:under|below|within|for|budget|mein|me|ke|tak|₹|rs\.?|\d)|[?.!,]|$)/i);
+    const place = locMatch?.[1]?.trim() || "your destination";
+    const tier = budget <= 1800 ? "budget hotels" : budget <= 4000 ? "mid-range hotels" : "hotels";
+    const mapsQuery = `${tier} near ${place} under ${budget} INR ${rooms} ${rooms === 1 ? "room" : "rooms"}`;
+    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`;
+    const estNight = rooms * budget;
+
+    if (lang === "hi") {
+      return [
+        `**${place}** के पास बजट होटल खोज (${pax} लोगों के लिए **${rooms} कमरे**, अधिकतम **₹${budget.toLocaleString("en-IN")}/रात**):`,
+        `- 1 रात का अनुमानित खर्च: **₹${estNight.toLocaleString("en-IN")}** (लगभग ₹${Math.round(estNight / pax).toLocaleString("en-IN")}/व्यक्ति)`,
+        `- असली लाइव लिस्टिंग और कीमत देखने के लिए नीचे क्लिक करें:`,
+        mapsUrl,
+        `- टिप: **Plan Trip → Nearby Budget Hotels Helper** से आप स्टे खर्च को **Cab + Stay Group Fare Split** में भी जोड़ सकते हैं।`,
+      ].join("\n");
+    }
+    if (lang === "hinglish") {
+      return [
+        `**${place}** ke paas budget hotels (${pax} log ke liye **${rooms} rooms**, max **₹${budget.toLocaleString("en-IN")}/night**):`,
+        `- 1 night estimated stay: **₹${estNight.toLocaleString("en-IN")}** (approx ₹${Math.round(estNight / pax).toLocaleString("en-IN")}/person)`,
+        `- Live hotel names & rates dekhne ke liye Google Maps kholo:`,
+        mapsUrl,
+        `- Tip: **Plan Trip → Nearby Budget Hotels Helper** me jaakar **Cab + Stay** split ek saath calculate kar sakte ho.`,
+      ].join("\n");
+    }
+    return [
+      `Budget stay guide near **${place}** (${pax} travellers → **${rooms} ${rooms === 1 ? "room" : "rooms"}**, max **₹${budget.toLocaleString("en-IN")}/night**):`,
+      `- Estimated 1-night stay total: **₹${estNight.toLocaleString("en-IN")}** (~₹${Math.round(estNight / pax).toLocaleString("en-IN")}/person)`,
+      `- Open live listings & real room rates on Google Maps:`,
+      mapsUrl,
+      `- Tip: Use **Plan Trip → Nearby Budget Hotels Helper** to include stay costs inside your **Cab + Stay Group Fare Split**.`,
     ].join("\n");
   }
   if (
