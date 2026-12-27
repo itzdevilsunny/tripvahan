@@ -38,6 +38,7 @@ import ConvoyAndCorridorPanel from "./ConvoyAndCorridorPanel";
 import DayItineraryBuilder from "./DayItineraryBuilder";
 import SavedRoutesBar from "./SavedRoutesBar";
 import HillRoadAdvisory from "./HillRoadAdvisory";
+import NearbyBudgetHotelsCard from "./NearbyBudgetHotelsCard";
 import TripProposalModal from "./TripProposalModal";
 import { buildPlanShareText } from "@/lib/shareItinerary";
 import AiTripPlannerModal, {
@@ -101,6 +102,8 @@ export default function PlanTripView({
   const [pickupTime, setPickupTime] = useState("06:30 AM");
   const [pickupAddress, setPickupAddress] = useState("");
   const [flightTrainRef, setFlightTrainRef] = useState("");
+  const [includeStayInSplit, setIncludeStayInSplit] = useState(false);
+  const [estimatedStayTotal, setEstimatedStayTotal] = useState(0);
 
   // Auto-fill pickup address from My Profile Saved Address when signed in
   useEffect(() => {
@@ -1181,6 +1184,18 @@ export default function PlanTripView({
             startDate={startDate}
           />
 
+          {/* Nearby Budget Hotels Helper (strictly user-entered budget + live Google Maps link) */}
+          <NearbyBudgetHotelsCard
+            destination={destination}
+            stops={stops}
+            totalPax={totalPax}
+            tripDays={Math.max(1, parseInt((duration.match(/(\d+)\s*[dD]/) || [])[1] || "1", 10))}
+            cabEstimateTotal={partnerEstimate.total}
+            includeStayInSplit={includeStayInSplit}
+            onIncludeStayChange={setIncludeStayInSplit}
+            onStayTotalChange={setEstimatedStayTotal}
+          />
+
           {/* #4 Day-by-Day Visual Itinerary Builder */}
           <DayItineraryBuilder
             origin={origin}
@@ -1248,11 +1263,23 @@ export default function PlanTripView({
                 vehicleLabel={partnerEstimate.rateCard.shortLabel}
               />
               <GroupFareSplitCard
-                title={`${origin} → ${destination}`}
-                totalAmountInr={partnerEstimate.total}
+                title={
+                  includeStayInSplit
+                    ? `${origin} → ${destination} (Cab + Stay)`
+                    : `${origin} → ${destination}`
+                }
+                totalAmountInr={
+                  includeStayInSplit
+                    ? partnerEstimate.total + estimatedStayTotal
+                    : partnerEstimate.total
+                }
                 defaultTravellersCount={totalPax}
                 defaultHalfWeightCount={children}
-                label="Group Fare Split Calculator (Estimated)"
+                label={
+                  includeStayInSplit
+                    ? "Group Fare Split Calculator (Est. Cab + Stay)"
+                    : "Group Fare Split Calculator (Estimated)"
+                }
               />
             </div>
           </details>
