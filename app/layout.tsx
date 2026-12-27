@@ -1,12 +1,31 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/authContext";
 import { ToastProvider } from "@/components/common/ToastProvider";
 
+export const viewport: Viewport = {
+  themeColor: "#075E54",
+};
+
 export const metadata: Metadata = {
-  title: "Tripvahan - Two-Sided Trip-Request Marketplace & Cab Partner Connect",
+  metadataBase: new URL("https://tripvahan.vercel.app"),
+  title: "Tripvahan — Verified Group Travel & Yellow-Plate Cab Marketplace",
   description:
-    "Plan a trip, publish custom requirements, receive verified operator quotations, compare honest prices, and confirm bookings with zero dummy data.",
+    "Post your outstation route once, compare binding quotes from verified commercial yellow-plate fleet partners, and book transparently with OTP trip sheets and zero surge pricing.",
+  openGraph: {
+    type: "website",
+    siteName: "Tripvahan",
+    title: "Tripvahan — Compare Binding Outstation Cab Quotes",
+    description:
+      "Verified yellow-plate sedans, SUVs, Tempo Travellers & coaches across India. Zero surge pricing, transparent partner rate cards & OTP trip sheets.",
+    url: "https://tripvahan.vercel.app",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Tripvahan — Verified Group Travel & Cab Marketplace",
+    description:
+      "Compare binding quotes from verified commercial yellow-plate fleet partners across India.",
+  },
 };
 
 export default function RootLayout({
