@@ -28,6 +28,10 @@ import {
   Download,
   Pencil,
   ArrowDown,
+  Search,
+  Pin,
+  ThumbsUp,
+  ThumbsDown,
 } from "lucide-react";
 import { useAuth } from "@/lib/authContext";
 import type {
@@ -109,6 +113,7 @@ interface ChatMessage {
   draft_plan?: TransferredAiPlan | null;
   fleet_comparison?: FleetOptionComparison[] | null;
   quick_actions?: QuickAction[];
+  createdAt?: string;
 }
 
 export interface ActiveTripContext {
@@ -298,8 +303,26 @@ export default function AiTripPlannerModal({
   const [isExpanded, setIsExpanded] = useState(false);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [showJumpLatest, setShowJumpLatest] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [pinnedIds, setPinnedIds] = useState<string[]>([]);
+  const [feedbackMap, setFeedbackMap] = useState<Record<string, "up" | "down">>({});
+  const [largeFont, setLargeFont] = useState(false);
+  const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const chatBodyRef = useRef<HTMLDivElement | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
+
+  // Auto-focus composer on open + Esc to close cleanly
+  useEffect(() => {
+    if (!isOpen) return;
+    setTimeout(() => inputRef.current?.focus(), 60);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
 
   // #1 Restore persisted conversation history on mount
   useEffect(() => {
@@ -611,10 +634,12 @@ export default function AiTripPlannerModal({
     if (!trimmed || loading) return;
 
     setErrorMsg(null);
+    setLastFailedPrompt(null);
     const userMsg: ChatMessage = {
       id: `u_${Date.now()}`,
       role: "user",
       content: trimmed,
+      createdAt: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
     };
     const nextHistory = [...messages, userMsg];
     setMessages(nextHistory);
@@ -656,6 +681,7 @@ export default function AiTripPlannerModal({
         draft_plan: json?.draft_plan || null,
         fleet_comparison: Array.isArray(json?.fleet_comparison) ? json.fleet_comparison : null,
         quick_actions: Array.isArray(json?.quick_actions) ? json.quick_actions : [],
+        createdAt: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
       };
       const shouldSpeak = autoVoice && !muteAutoSpeak && lastInputWasVoiceRef.current;
       lastInputWasVoiceRef.current = false;
@@ -665,6 +691,7 @@ export default function AiTripPlannerModal({
       }
     } catch (err: any) {
       lastInputWasVoiceRef.current = false;
+      setLastFailedPrompt(trimmed);
       setErrorMsg(err?.message || "Unable to reach Tripvahan Assistant.");
     } finally {
       setLoading(false);
@@ -899,6 +926,35 @@ export default function AiTripPlannerModal({
           </button>
           <button
             type="button"
+            onClick={() => {
+              setShowSearch((s) => !s);
+              if (showSearch) setSearchQuery("");
+            }}
+            title="Search conversation"
+            aria-label="Search conversation"
+            className={`w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+              showSearch
+                ? "bg-[#00A884] text-[#0B141A]"
+                : "bg-[#2A3942] hover:bg-[#374751] text-[#AEBAC1] hover:text-white"
+            }`}
+          >
+            <Search className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setLargeFont((v) => !v)}
+            title={largeFont ? "Standard text size" : "Larger text size"}
+            aria-label="Toggle text size"
+            className={`w-7 h-7 rounded-lg text-[10px] font-bold flex items-center justify-center cursor-pointer transition-colors ${
+              largeFont
+                ? "bg-[#00A884] text-[#0B141A]"
+                : "bg-[#2A3942] hover:bg-[#374751] text-[#AEBAC1] hover:text-white"
+            }`}
+          >
+            {largeFont ? "A-" : "A+"}
+          </button>
+          <button
+            type="button"
             onClick={handleDownloadTxt}
             title="Download offline .txt notes"
             aria-label="Download offline notes"
@@ -934,6 +990,61 @@ export default function AiTripPlannerModal({
           </button>
         </div>
       </div>
+
+      {/* In-Chat Search Bar */}
+      {showSearch && (
+        <div className="px-3 py-1.5 bg-[#111B21] border-b border-[#222D34] flex items-center gap-2 shrink-0">
+          <Search className="w-3.5 h-3.5 text-[#8696A0] shrink-0" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search messages, routes, fares..."
+            className="flex-1 bg-transparent text-[11px] text-[#E9EDEF] placeholder:text-[#8696A0] focus:outline-none"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="text-[10px] text-[#00A884] cursor-pointer"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Pinned Replies Strip */}
+      {pinnedIds.length > 0 && (
+        <div className="px-3 py-1.5 bg-[#0B141A] border-b border-[#222D34] text-[10px] text-[#AEBAC1] flex items-center justify-between gap-2 shrink-0">
+          <span className="truncate inline-flex items-center gap-1">
+            <Pin className="w-3 h-3 text-[#00A884] shrink-0" />
+            <span>
+              <strong>{pinnedIds.length} pinned:</strong>{" "}
+              {messages.find((m) => m.id === pinnedIds[pinnedIds.length - 1])?.content.replace(/\*\*/g, "").slice(0, 64)}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setPinnedIds([])}
+            className="text-[#8696A0] hover:text-white cursor-pointer shrink-0"
+          >
+            Clear
+          </button>
+        </div>
+      )}
+
+      {/* Time-of-Day Personalized Greeting Strip */}
+      {messages.length <= 1 && (
+        <div className="px-3.5 pt-2 bg-[#111B21] text-[11px] text-[#AEBAC1] shrink-0">
+          {(() => {
+            const hr = new Date().getHours();
+            const greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
+            const first = profile?.full_name?.split(" ")[0];
+            return `${greet}${first ? `, ${first}` : ""} — how can we help plan your trip?`;
+          })()}
+        </div>
+      )}
 
       {/* Pinned Active Trip Context Banner */}
       {showContextBanner && activeTripContext && (activeTripContext.origin || activeTripContext.destination) && (
@@ -986,8 +1097,15 @@ export default function AiTripPlannerModal({
           backgroundSize: "16px 16px",
         }}
       >
-        {messages.map((msg) => {
+        {messages
+          .filter((m) =>
+            !searchQuery.trim()
+              ? true
+              : m.content.toLowerCase().includes(searchQuery.trim().toLowerCase())
+          )
+          .map((msg) => {
           const isUser = msg.role === "user";
+          const isPinned = pinnedIds.includes(msg.id);
           return (
             <div
               key={msg.id}
@@ -1001,7 +1119,7 @@ export default function AiTripPlannerModal({
 
               <div className={`max-w-[85%] space-y-2 ${isUser ? "items-end" : "items-start"}`}>
                 <div
-                  className={`rounded-2xl px-3 py-2 text-xs space-y-1 shadow-xs ${
+                  className={`rounded-2xl px-3 py-2 ${largeFont ? "text-sm" : "text-xs"} space-y-1 shadow-xs ${
                     isUser
                       ? "bg-[#005C4B] text-[#E9EDEF] rounded-tr-sm"
                       : "bg-[#202C33] border border-[#2A3942] text-[#E9EDEF] rounded-tl-sm"
@@ -1071,9 +1189,9 @@ export default function AiTripPlannerModal({
                   )}
                 </div>
 
-                {/* Reply Rewrite Pills (Shorter / Hindi / Hinglish) */}
+                {/* Reply Rewrite Pills + Pin + Feedback + Timestamp */}
                 {!isUser && msg.id !== "welcome" && !loading && (
-                  <div className="flex flex-wrap gap-1 pt-0.5">
+                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
                     <button
                       type="button"
                       onClick={() => sendMessage(`Summarize this in 2 short bullet points: ${msg.content.slice(0, 260)}`)}
@@ -1095,6 +1213,60 @@ export default function AiTripPlannerModal({
                     >
                       Hinglish
                     </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPinnedIds((prev) =>
+                          prev.includes(msg.id)
+                            ? prev.filter((id) => id !== msg.id)
+                            : [...prev, msg.id]
+                        )
+                      }
+                      title={isPinned ? "Unpin reply" : "Pin reply"}
+                      className={`p-1 rounded-full border cursor-pointer ${
+                        isPinned
+                          ? "bg-[#00A884]/20 border-[#00A884] text-[#00A884]"
+                          : "bg-[#111B21] border-[#2A3942] text-[#8696A0] hover:text-white"
+                      }`}
+                    >
+                      <Pin className="w-2.5 h-2.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFeedbackMap((prev) => ({ ...prev, [msg.id]: "up" }))}
+                      title="Helpful"
+                      className={`p-1 rounded-full border cursor-pointer ${
+                        feedbackMap[msg.id] === "up"
+                          ? "bg-emerald-900/50 border-emerald-500 text-emerald-300"
+                          : "bg-[#111B21] border-[#2A3942] text-[#8696A0] hover:text-white"
+                      }`}
+                    >
+                      <ThumbsUp className="w-2.5 h-2.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFeedbackMap((prev) => ({ ...prev, [msg.id]: "down" }))}
+                      title="Not helpful"
+                      className={`p-1 rounded-full border cursor-pointer ${
+                        feedbackMap[msg.id] === "down"
+                          ? "bg-rose-900/50 border-rose-500 text-rose-300"
+                          : "bg-[#111B21] border-[#2A3942] text-[#8696A0] hover:text-white"
+                      }`}
+                    >
+                      <ThumbsDown className="w-2.5 h-2.5" />
+                    </button>
+                    {msg.createdAt && (
+                      <span className="text-[9px] text-[#667781] ml-1">{msg.createdAt}</span>
+                    )}
+                    {feedbackMap[msg.id] === "down" && onNavigateTab && (
+                      <button
+                        type="button"
+                        onClick={() => handleJump("bookings")}
+                        className="text-[10px] text-[#00A884] hover:underline font-semibold cursor-pointer ml-1"
+                      >
+                        Open Bookings / Support →
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -1306,9 +1478,20 @@ export default function AiTripPlannerModal({
         )}
 
         {errorMsg && (
-          <div className="p-2.5 rounded-xl bg-red-950/70 border border-red-700/60 text-xs text-red-200 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{errorMsg}</span>
+          <div className="p-2.5 rounded-xl bg-red-950/70 border border-red-700/60 text-xs text-red-200 flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{errorMsg}</span>
+            </span>
+            {lastFailedPrompt && (
+              <button
+                type="button"
+                onClick={() => sendMessage(lastFailedPrompt)}
+                className="px-2.5 py-1 rounded-lg bg-red-900 hover:bg-red-800 text-white text-[10px] font-semibold cursor-pointer shrink-0"
+              >
+                Retry
+              </button>
+            )}
           </div>
         )}
 
@@ -1444,6 +1627,7 @@ export default function AiTripPlannerModal({
             {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
           </button>
           <input
+            ref={inputRef}
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
