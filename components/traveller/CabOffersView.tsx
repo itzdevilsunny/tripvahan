@@ -544,6 +544,9 @@ export default function CabOffersView({
                     <p className="text-[11px] font-mono text-[#718096] mt-0.5">
                       Yellow Plate: {quote.vehicle_reg}
                     </p>
+                    <p className="text-[10px] font-medium text-[#075E54] mt-0.5">
+                      Slab: {quote.min_km_per_day && quote.min_km_per_day > 0 ? `${quote.min_km_per_day} km/day (Partner)` : "250 km/day (Standard)"}
+                    </p>
                     {(() => {
                       const expiry = getExpiryBadge(quote);
                       if (!expiry) return null;

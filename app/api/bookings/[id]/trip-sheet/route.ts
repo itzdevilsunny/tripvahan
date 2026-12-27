@@ -359,6 +359,11 @@ export async function PATCH(
         return NextResponse.json({ error: "odometer_start_km must be a non-negative number." }, { status: 400 });
       }
 
+      const odoStartPhotoUrl =
+        typeof body?.odometer_start_photo_url === "string" && body.odometer_start_photo_url.trim()
+          ? body.odometer_start_photo_url.trim().slice(0, 600)
+          : sheet.odometer_start_photo_url || null;
+
       const endOtp = generateOtp(6);
       const { data: updated, error: updErr } = await serverSupabase
         .from("trip_sheets")
@@ -370,6 +375,7 @@ export async function PATCH(
           end_otp_encrypted: encryptOtp(endOtp),
           otp_attempts_end: 0,
           odometer_start_km: odoStart,
+          odometer_start_photo_url: odoStartPhotoUrl,
           updated_at: now,
         })
         .eq("id", sheet.id)
@@ -448,6 +454,10 @@ export async function PATCH(
     }
 
     const notes = typeof body?.trip_notes === "string" ? body.trip_notes.trim().slice(0, 500) : null;
+    const odoEndPhotoUrl =
+      typeof body?.odometer_end_photo_url === "string" && body.odometer_end_photo_url.trim()
+        ? body.odometer_end_photo_url.trim().slice(0, 600)
+        : sheet.odometer_end_photo_url || null;
 
     const { data: completed, error: compErr } = await serverSupabase
       .from("trip_sheets")
@@ -456,6 +466,7 @@ export async function PATCH(
         end_otp_verified_at: now,
         end_otp_encrypted: null,
         odometer_end_km: odoEnd,
+        odometer_end_photo_url: odoEndPhotoUrl,
         trip_notes: notes,
         updated_at: now,
       })

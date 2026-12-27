@@ -161,6 +161,8 @@ export interface DaySlabBreakdown {
 export interface DayWiseSlabResult {
   days: number;
   minKmPerDay: number;
+  isPartnerOverride: boolean;
+  slabSourceLabel: string;
   oneWayDistanceKm: number;
   billableRouteKm: number;
   minSlabTotalKm: number;
@@ -178,11 +180,17 @@ export function computeDayWiseSlab(params: {
   oneWayDistanceKm: number;
   days: number;
   ratePerKm: number;
-  minKmPerDay?: number;
+  minKmPerDay?: number | null;
+  slabSourceLabel?: string;
   isRoundTrip?: boolean;
 }): DayWiseSlabResult {
   const days = Math.max(1, Math.round(Number(params.days) || 1));
-  const minKmPerDay = Math.max(1, Math.round(Number(params.minKmPerDay) || 250));
+  const rawMinKm = Number(params.minKmPerDay);
+  const isPartnerOverride = Number.isFinite(rawMinKm) && rawMinKm > 0 && Math.round(rawMinKm) !== 250;
+  const minKmPerDay = Number.isFinite(rawMinKm) && rawMinKm > 0 ? Math.round(rawMinKm) : 250;
+  const slabSourceLabel =
+    params.slabSourceLabel?.trim() ||
+    (isPartnerOverride ? `Partner rate card (${minKmPerDay} km/day)` : `Standard ${minKmPerDay} km/day`);
   const oneWayDistanceKm = Math.max(0, Math.round(Number(params.oneWayDistanceKm) || 0));
   const isRoundTrip = params.isRoundTrip !== false;
   const billableRouteKm = isRoundTrip ? oneWayDistanceKm * 2 : oneWayDistanceKm;
@@ -212,6 +220,8 @@ export function computeDayWiseSlab(params: {
   return {
     days,
     minKmPerDay,
+    isPartnerOverride,
+    slabSourceLabel,
     oneWayDistanceKm,
     billableRouteKm,
     minSlabTotalKm,

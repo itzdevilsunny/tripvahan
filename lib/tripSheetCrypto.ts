@@ -102,6 +102,8 @@ export function formatSafeTripSheet(row: any, includeTravellerOtps: boolean): Tr
     otp_attempts_end: Number(row.otp_attempts_end || 0),
     odometer_start_km: odoStart,
     odometer_end_km: odoEnd,
+    odometer_start_photo_url: row.odometer_start_photo_url || null,
+    odometer_end_photo_url: row.odometer_end_photo_url || null,
     total_distance_km: totalDistance,
     trip_notes: row.trip_notes || null,
     updated_at: row.updated_at || new Date().toISOString(),

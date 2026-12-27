@@ -28,6 +28,8 @@ import PartnerEarningsLedger from "./PartnerEarningsLedger";
 import FleetAvailabilityBoard from "./FleetAvailabilityBoard";
 import PartnerGrowthPack from "./PartnerGrowthPack";
 import PartnerIntelligencePack from "./PartnerIntelligencePack";
+import PartnerWinRateCard from "./PartnerWinRateCard";
+import EmptyLegMatchesCard from "./EmptyLegMatchesCard";
 import AuthModal from "@/components/common/AuthModal";
 import TripChatModal from "@/components/common/TripChatModal";
 import {
@@ -610,6 +612,12 @@ export default function PartnerHubView() {
 
       {/* 5.1 Real Fleet Utilization & Avg Booking Value */}
       <PartnerIntelligencePack vehicles={vehicles} bookings={bookings} />
+
+      {/* 5.2 Real Quote Win-Rate Analytics */}
+      <PartnerWinRateCard />
+
+      {/* 5.3 Automated Empty-Leg Return Matches */}
+      <EmptyLegMatchesCard />
 
       {/* 5a. 14-Day Fleet Availability Calendar */}
       <FleetAvailabilityBoard vehicles={vehicles} bookings={bookings} />

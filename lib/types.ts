@@ -163,6 +163,7 @@ export interface Quotation {
   inclusions: string[];
   exclusions: string[];
   validity_hours: number;
+  min_km_per_day?: number | null;
   operator_note: string;
   status: "pending" | "accepted" | "declined" | "expired";
   created_at?: string;
@@ -281,6 +282,8 @@ export interface TripSheet {
   otp_attempts_end: number;
   odometer_start_km: number | null;
   odometer_end_km: number | null;
+  odometer_start_photo_url?: string | null;
+  odometer_end_photo_url?: string | null;
   total_distance_km: number | null;
   trip_notes: string | null;
   start_otp?: string | null;

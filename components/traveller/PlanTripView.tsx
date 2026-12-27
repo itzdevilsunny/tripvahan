@@ -41,6 +41,8 @@ import HillRoadAdvisory from "./HillRoadAdvisory";
 import NearbyBudgetHotelsCard from "./NearbyBudgetHotelsCard";
 import FareAlertAndAddonsCard from "./FareAlertAndAddonsCard";
 import SmartTripExtrasPack from "./SmartTripExtrasPack";
+import RouteWeatherCard from "./RouteWeatherCard";
+import RouteFuelStopsCard from "./RouteFuelStopsCard";
 import PlaceAutocompleteInput from "@/components/common/PlaceAutocompleteInput";
 import TripProposalModal from "./TripProposalModal";
 import { buildPlanShareText } from "@/lib/shareItinerary";
@@ -1232,6 +1234,24 @@ export default function PlanTripView({
             startDate={startDate}
           />
 
+          {/* Live Route Weather Warnings (Open-Meteo) */}
+          <RouteWeatherCard
+            origin={origin}
+            destination={destination}
+            stops={stops}
+          />
+
+          {/* Real Highway Fuel / CNG / EV Stop Lookup (OpenStreetMap Overpass) */}
+          <RouteFuelStopsCard
+            origin={origin}
+            destination={destination}
+            onAddStop={(stopName) => {
+              if (!stops.includes(stopName)) {
+                setStops((prev) => [...prev, stopName]);
+              }
+            }}
+          />
+
           {/* Nearby Budget Hotels Helper (strictly user-entered budget + live Google Maps link) */}
           <NearbyBudgetHotelsCard
             destination={destination}
@@ -1303,7 +1323,7 @@ export default function PlanTripView({
         {origin.trim() && destination.trim() && distanceKm > 0 && (
           <details className="group rounded-2xl border border-[#E5EAF0] bg-white overflow-hidden">
             <summary className="px-4 py-3 text-xs font-semibold text-[#172B2A] hover:bg-[#F7F8FA] cursor-pointer list-none flex items-center justify-between gap-2 select-none">
-              <span>Optional: Fare Split &amp; 250 km/day Details</span>
+              <span>Optional: Fare Split &amp; {partnerEstimate.rateCard.minKmPerDay || 250} km/day Details</span>
               <span className="text-[11px] font-medium text-[#075E54] group-open:hidden">
                 Show
               </span>
@@ -1317,6 +1337,11 @@ export default function PlanTripView({
                 days={Math.max(1, parseInt((duration.match(/(\d+)\s*[dD]/) || [])[1] || "1", 10))}
                 ratePerKm={partnerEstimate.rateCard.ratePerKm}
                 minKmPerDay={partnerEstimate.rateCard.minKmPerDay}
+                slabSourceLabel={
+                  partnerEstimate.rateCard.minKmPerDay && partnerEstimate.rateCard.minKmPerDay !== 250
+                    ? `partner rate card (${partnerEstimate.rateCard.minKmPerDay} km/day)`
+                    : "standard 250 km/day commercial slab"
+                }
                 isRoundTrip={!circuitType.toLowerCase().includes("one-way")}
                 vehicleLabel={partnerEstimate.rateCard.shortLabel}
               />

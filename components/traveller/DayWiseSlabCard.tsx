@@ -8,7 +8,8 @@ interface DayWiseSlabCardProps {
   oneWayDistanceKm: number;
   days: number;
   ratePerKm: number;
-  minKmPerDay?: number;
+  minKmPerDay?: number | null;
+  slabSourceLabel?: string;
   isRoundTrip?: boolean;
   vehicleLabel?: string;
 }
@@ -18,6 +19,7 @@ export default function DayWiseSlabCard({
   days,
   ratePerKm,
   minKmPerDay = 250,
+  slabSourceLabel,
   isRoundTrip = true,
   vehicleLabel,
 }: DayWiseSlabCardProps) {
@@ -28,9 +30,10 @@ export default function DayWiseSlabCard({
         days,
         ratePerKm,
         minKmPerDay,
+        slabSourceLabel,
         isRoundTrip,
       }),
-    [oneWayDistanceKm, days, ratePerKm, minKmPerDay, isRoundTrip]
+    [oneWayDistanceKm, days, ratePerKm, minKmPerDay, slabSourceLabel, isRoundTrip]
   );
 
   if (oneWayDistanceKm <= 0) return null;
@@ -147,7 +150,7 @@ export default function DayWiseSlabCard({
       </div>
 
       <p className="text-[10px] text-[#718096]">
-        Calculated from live route distance and partner rate card (₹{slab.ratePerKm}/km). Extra km above the {slab.minKmPerDay} km/day commercial slab is billed on actual odometer reading.
+        Calculated from live route distance and {slab.slabSourceLabel} (₹{slab.ratePerKm}/km). Extra km above the {slab.minKmPerDay} km/day commercial slab is billed on actual odometer reading.
       </p>
     </section>
   );

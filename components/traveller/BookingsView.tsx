@@ -35,9 +35,11 @@ import BookingReviewModal from "./BookingReviewModal";
 import ReportIssueModal from "./ReportIssueModal";
 import SafetySosCard from "./SafetySosCard";
 import BookingStatusStepper from "./BookingStatusStepper";
+import LiveLocationTrailCard from "./LiveLocationTrailCard";
 import ChauffeurProfileCard from "./ChauffeurProfileCard";
 import TripChecklistExpenses from "./TripChecklistExpenses";
 import GroupPaymentTracker from "./GroupPaymentTracker";
+import GroupExpenseSettlement from "./GroupExpenseSettlement";
 import PostTripFeedbackPack from "./PostTripFeedbackPack";
 import BookingUtilityPack from "./BookingUtilityPack";
 import SkeletonCards from "@/components/common/SkeletonCards";
@@ -419,6 +421,9 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
                 {/* #7 Live Trip Status Stepper + #9 Dept/Purpose Tag */}
                 {!isCancelled && <BookingStatusStepper booking={b} />}
 
+                {/* Live Driver GPS Breadcrumb Trail (Supabase-backed) */}
+                {!isCancelled && <LiveLocationTrailCard booking={b} />}
+
                 {/* #2 Verified Chauffeur Card + #5 Instant Backup Cab Guarantee */}
                 {!isCancelled && <ChauffeurProfileCard booking={b} />}
 
@@ -429,6 +434,9 @@ export default function BookingsView({ onPlanNewTrip, onRebookBooking }: Booking
                 {!isCancelled && (
                   <GroupPaymentTracker bookingId={b.id} totalAmountInr={b.total_amount} />
                 )}
+
+                {/* Supabase-backed Group Expense Settlement (minimum-transfer math) */}
+                {!isCancelled && <GroupExpenseSettlement booking={b} />}
 
                 {/* #6 Share Receipt, #7 Driver Tip Helper & #8 Lost & Found Quick Report */}
                 {!isCancelled && <PostTripFeedbackPack booking={b} />}

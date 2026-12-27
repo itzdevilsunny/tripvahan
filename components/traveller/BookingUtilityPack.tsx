@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { CalendarPlus, Share2, ShieldAlert, Printer, ChevronDown, ChevronUp } from "lucide-react";
+import { CalendarPlus, Share2, ShieldAlert, Printer, ChevronDown, ChevronUp, FileDown } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 import { Booking } from "@/lib/types";
 
 interface BookingUtilityPackProps {
@@ -51,6 +52,38 @@ function getRefundEstimate(startDate?: string, totalAmount = 0, paidAmount?: num
 
 export default function BookingUtilityPack({ booking }: BookingUtilityPackProps) {
   const [showRefund, setShowRefund] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+
+  const handleDownloadInvoice = async () => {
+    setDownloadingPdf(true);
+    setPdfError(null);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const headers: Record<string, string> = {};
+      if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+
+      const res = await fetch(`/api/bookings/${booking.id}/invoice`, { headers });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setPdfError(json.error || "Unable to generate GST invoice PDF.");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Tripvahan-GST-Invoice-${booking.booking_code}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setPdfError(err?.message || "Network error downloading GST invoice.");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
 
   const handleExportIcs = () => {
     const start = toIcsDate(booking.start_date || booking.pickup_date);
@@ -181,6 +214,15 @@ export default function BookingUtilityPack({ booking }: BookingUtilityPackProps)
 
         <button
           type="button"
+          onClick={handleDownloadInvoice}
+          disabled={downloadingPdf}
+          className="px-2.5 py-1.5 rounded-lg bg-[#075E54] hover:bg-[#064e46] text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+        >
+          <FileDown className="w-3.5 h-3.5" /> {downloadingPdf ? "Generating..." : "GST Invoice PDF"}
+        </button>
+
+        <button
+          type="button"
           onClick={() => setShowRefund((v) => !v)}
           className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-[#E5EAF0] text-amber-800 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
         >
@@ -188,6 +230,12 @@ export default function BookingUtilityPack({ booking }: BookingUtilityPackProps)
           {showRefund ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
         </button>
       </div>
+
+      {pdfError && (
+        <div className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-[10px] text-amber-900">
+          {pdfError}
+        </div>
+      )}
 
       {showRefund && (
         <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-[11px] text-amber-950 space-y-1.5">

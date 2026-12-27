@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import FinalBillMeter from "./FinalBillMeter";
 import DriverBataCard from "./DriverBataCard";
+import LiveGpsShareControl from "./LiveGpsShareControl";
 import {
   Calculator,
   CheckCircle2,
@@ -46,9 +47,11 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
   // Start / End OTP forms
   const [startOtp, setStartOtp] = useState("");
   const [odoStart, setOdoStart] = useState("");
-  const [pickupPhoto, setPickupPhoto] = useState<string>("");
+  const [startPhotoUrl, setStartPhotoUrl] = useState<string>("");
+  const [uploadingStage, setUploadingStage] = useState<"start" | "end" | null>(null);
   const [endOtp, setEndOtp] = useState("");
   const [odoEnd, setOdoEnd] = useState("");
+  const [endPhotoUrl, setEndPhotoUrl] = useState<string>("");
   const [tripNotes, setTripNotes] = useState("");
 
   // Final settlement calculator inputs (editable reference values)
@@ -107,6 +110,8 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
         setDriverLicense(data.driver_license_no || "");
         if (data.odometer_start_km !== null) setOdoStart(String(data.odometer_start_km));
         if (data.odometer_end_km !== null) setOdoEnd(String(data.odometer_end_km));
+        if (data.odometer_start_photo_url) setStartPhotoUrl(data.odometer_start_photo_url);
+        if (data.odometer_end_photo_url) setEndPhotoUrl(data.odometer_end_photo_url);
         if (data.trip_notes) setTripNotes(data.trip_notes);
       }
     } catch (err: any) {
@@ -149,6 +154,66 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
     }
   };
 
+  const handleOdometerPhotoUpload = async (stage: "start" | "end", file?: File) => {
+    if (!file) return;
+    const allowed = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      showToast(
+        hi
+          ? "केवल JPG, PNG या WEBP फोटो ही अपलोड करें।"
+          : "Only JPG, PNG, or WEBP images are allowed.",
+        "error"
+      );
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showToast(
+        hi ? "फोटो का आकार 5 MB से कम होना चाहिए।" : "Photo size must be under 5 MB.",
+        "error"
+      );
+      return;
+    }
+
+    setUploadingStage(stage);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const formData = new FormData();
+      formData.append("stage", stage);
+      formData.append("file", file);
+
+      const headers: Record<string, string> = {};
+      if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+
+      const res = await fetch(`/api/bookings/${booking.id}/odometer-photo`, {
+        method: "POST",
+        headers,
+        body: formData,
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast(json.error || (hi ? "फोटो अपलोड विफल रहा" : "Photo upload failed"), "error");
+        return;
+      }
+      if (stage === "start") {
+        setStartPhotoUrl(json.photo_url);
+      } else {
+        setEndPhotoUrl(json.photo_url);
+      }
+      showToast(
+        hi
+          ? `${stage === "start" ? "शुरुआती" : "अंतिम"} ओडोमीटर फोटो सुरक्षित की गई।`
+          : `${stage === "start" ? "Start" : "End"} odometer photo uploaded.`,
+        "success"
+      );
+    } catch (err: any) {
+      showToast(err?.message || (hi ? "नेटवर्क त्रुटि" : "Network error uploading photo"), "error");
+    } finally {
+      setUploadingStage(null);
+    }
+  };
+
   const handleVerifyStart = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -161,6 +226,7 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
           action: "start_trip",
           otp: startOtp,
           odometer_start_km: odoStart === "" ? null : Number(odoStart),
+          odometer_start_photo_url: startPhotoUrl || null,
         }),
       });
       const json = await res.json();
@@ -191,6 +257,7 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
           action: "complete_trip",
           otp: endOtp,
           odometer_end_km: odoEnd === "" ? null : Number(odoEnd),
+          odometer_end_photo_url: endPhotoUrl || null,
           trip_notes: tripNotes,
         }),
       });
@@ -439,38 +506,37 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                       />
                     </div>
                   </div>
-                  {/* #4 Pickup Condition Photo Check-In */}
+                  {/* Start Odometer Photo Upload (Supabase Storage) */}
                   <div className="flex items-center justify-between gap-2 text-[11px] bg-white rounded-xl border border-emerald-200 px-3 py-2">
                     <label className="font-medium text-[#075E54] cursor-pointer hover:underline">
-                      {pickupPhoto
+                      {uploadingStage === "start"
                         ? hi
-                          ? "पिकअप फोटो संलग्न है (बदलें)"
-                          : "Cab condition photo attached (change)"
+                          ? "फोटो अपलोड हो रही है..."
+                          : "Uploading start odometer photo..."
+                        : startPhotoUrl
+                        ? hi
+                          ? "शुरुआती ओडोमीटर फोटो अपलोड है (बदलें)"
+                          : "Start odometer photo uploaded (change)"
                         : hi
-                        ? "+ पिकअप से पहले गाड़ी की फोटो जोड़ें (वैकल्पिक)"
-                        : "+ Attach cab condition photo (optional)"}
+                        ? "+ शुरुआती ओडोमीटर फोटो अपलोड करें (≤ 5 MB)"
+                        : "+ Upload Start Odometer Photo (≤ 5 MB)"}
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         capture="environment"
+                        disabled={uploadingStage === "start"}
                         className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (!f || f.size > 400 * 1024) return;
-                          const r = new FileReader();
-                          r.onload = () => {
-                            if (typeof r.result === "string") setPickupPhoto(r.result);
-                          };
-                          r.readAsDataURL(f);
-                        }}
+                        onChange={(e) => handleOdometerPhotoUpload("start", e.target.files?.[0])}
                       />
                     </label>
-                    {pickupPhoto && (
-                      <img
-                        src={pickupPhoto}
-                        alt="Cab check-in"
-                        className="w-8 h-8 rounded-lg object-cover border border-emerald-300 shrink-0"
-                      />
+                    {startPhotoUrl && (
+                      <a href={startPhotoUrl} target="_blank" rel="noopener noreferrer" className="shrink-0">
+                        <img
+                          src={startPhotoUrl}
+                          alt={hi ? "शुरुआती ओडोमीटर फोटो" : "Start odometer photo"}
+                          className="w-9 h-9 rounded-lg object-cover border border-emerald-300"
+                        />
+                      </a>
                     )}
                   </div>
                   <button
@@ -524,6 +590,39 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                       />
                     </div>
                   </div>
+                  {/* End Odometer Photo Upload (Supabase Storage) */}
+                  <div className="flex items-center justify-between gap-2 text-[11px] bg-white rounded-xl border border-emerald-200 px-3 py-2">
+                    <label className="font-medium text-[#075E54] cursor-pointer hover:underline">
+                      {uploadingStage === "end"
+                        ? hi
+                          ? "फोटो अपलोड हो रही है..."
+                          : "Uploading closing odometer photo..."
+                        : endPhotoUrl
+                        ? hi
+                          ? "अंतिम ओडोमीटर फोटो अपलोड है (बदलें)"
+                          : "Closing odometer photo uploaded (change)"
+                        : hi
+                        ? "+ अंतिम ओडोमीटर फोटो अपलोड करें (≤ 5 MB)"
+                        : "+ Upload Closing Odometer Photo (≤ 5 MB)"}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        capture="environment"
+                        disabled={uploadingStage === "end"}
+                        className="hidden"
+                        onChange={(e) => handleOdometerPhotoUpload("end", e.target.files?.[0])}
+                      />
+                    </label>
+                    {endPhotoUrl && (
+                      <a href={endPhotoUrl} target="_blank" rel="noopener noreferrer" className="shrink-0">
+                        <img
+                          src={endPhotoUrl}
+                          alt={hi ? "अंतिम ओडोमीटर फोटो" : "Closing odometer photo"}
+                          className="w-9 h-9 rounded-lg object-cover border border-emerald-300"
+                        />
+                      </a>
+                    )}
+                  </div>
                   <textarea
                     rows={2}
                     value={tripNotes}
@@ -535,6 +634,7 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                     }
                     className="w-full px-3 py-2 text-xs rounded-xl border border-emerald-300 bg-white focus:outline-none focus:border-[#075E54]"
                   />
+                  <LiveGpsShareControl bookingId={booking.id} hindi={hi} />
                   <FinalBillMeter
                     openingOdo={String(sheet?.odometer_start_km ?? odoStart ?? "")}
                     closingOdo={odoEnd}
@@ -576,6 +676,40 @@ export default function TripSheetModal({ booking, onClose, onUpdated }: Props) {
                     <p>
                       {hi ? "कुल दूरी:" : "Total Distance Logged:"} <strong>{sheet.total_distance_km} {hi ? "किमी" : "km"}</strong>
                     </p>
+                  )}
+                  {(sheet.odometer_start_photo_url || sheet.odometer_end_photo_url) && (
+                    <div className="flex items-center gap-3 pt-1">
+                      {sheet.odometer_start_photo_url && (
+                        <a
+                          href={sheet.odometer_start_photo_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#075E54] hover:underline"
+                        >
+                          <img
+                            src={sheet.odometer_start_photo_url}
+                            alt="Start odometer"
+                            className="w-8 h-8 rounded-lg object-cover border border-[#075E54]/30"
+                          />
+                          {hi ? "शुरुआती फोटो" : "Start Odo"}
+                        </a>
+                      )}
+                      {sheet.odometer_end_photo_url && (
+                        <a
+                          href={sheet.odometer_end_photo_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#075E54] hover:underline"
+                        >
+                          <img
+                            src={sheet.odometer_end_photo_url}
+                            alt="End odometer"
+                            className="w-8 h-8 rounded-lg object-cover border border-[#075E54]/30"
+                          />
+                          {hi ? "अंतिम फोटो" : "End Odo"}
+                        </a>
+                      )}
+                    </div>
                   )}
                   {sheet.trip_notes && (
                     <p className="text-[#4A5568]">
