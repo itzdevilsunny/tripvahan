@@ -13,8 +13,6 @@ import {
   BadgeCheck,
   IndianRupee,
   Calendar,
-  MapPin,
-  Search,
   Mountain,
   Landmark,
   HeartHandshake,
@@ -162,6 +160,19 @@ export default function ExploreView({ onSelectCircuit, onOpenAiPlanner }: Explor
   const { user } = useAuth();
   const [quickOrigin, setQuickOrigin] = useState("");
   const [quickDestination, setQuickDestination] = useState("");
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("tripvahan_recent_searches_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setRecentSearches(parsed.slice(0, 3));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   // Auto-fill pickup city from user's saved profile address when available
   useEffect(() => {
@@ -228,6 +239,13 @@ export default function ExploreView({ onSelectCircuit, onOpenAiPlanner }: Explor
     if (!dest) {
       onOpenAiPlanner?.();
       return;
+    }
+    try {
+      const next = [dest, ...recentSearches.filter((r) => r.toLowerCase() !== dest.toLowerCase())].slice(0, 3);
+      setRecentSearches(next);
+      window.localStorage.setItem("tripvahan_recent_searches_v1", JSON.stringify(next));
+    } catch {
+      // ignore storage errors
     }
     onSelectCircuit({
       origin: quickOrigin.trim(),
@@ -301,6 +319,32 @@ export default function ExploreView({ onSelectCircuit, onOpenAiPlanner }: Explor
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
+
+          {recentSearches.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-200">
+              <span className="opacity-80">Recent:</span>
+              {recentSearches.map((city) => (
+                <button
+                  key={city}
+                  type="button"
+                  onClick={() => {
+                    setQuickDestination(city);
+                    onSelectCircuit({
+                      origin: quickOrigin.trim(),
+                      destination: city,
+                      title: quickOrigin.trim() ? `${quickOrigin.trim()} → ${city}` : city,
+                      duration: "3D / 2N",
+                      distanceKm: 0,
+                      budget: 0,
+                    });
+                  }}
+                  className="px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-white font-medium cursor-pointer transition-colors"
+                >
+                  {city}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Clean Trust Strip */}

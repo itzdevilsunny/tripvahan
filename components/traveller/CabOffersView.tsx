@@ -264,10 +264,17 @@ export default function CabOffersView({
 
       {/* Confirmed Request Summary Pill Card */}
       <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E5EAF0] shadow-xs space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-medium tracking-wider text-[#075E54] bg-[#DDF7ED] px-2.5 py-0.5 rounded-full uppercase">
-            Active Request #{tripRequest.trip_code}
-          </span>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard?.writeText(`#${tripRequest.trip_code}`).catch(() => {});
+            }}
+            title="Copy trip code"
+            className="text-[11px] font-medium tracking-wider text-[#075E54] bg-[#DDF7ED] hover:bg-[#c8f0e1] px-2.5 py-0.5 rounded-full uppercase cursor-pointer transition-colors"
+          >
+            Active Request #{tripRequest.trip_code} · Copy
+          </button>
           <span className="text-xs text-[#718096]">
             Status: <span className="text-[#075E54] font-semibold uppercase">{tripRequest.status}</span>
           </span>

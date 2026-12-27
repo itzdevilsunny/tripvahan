@@ -81,10 +81,12 @@ export async function GET(request: NextRequest) {
     const postcode = pickFirst(addr.postcode);
 
     const cityState = dedupeParts([city, state]).join(", ");
+    const sameCityState =
+      Boolean(city && state) && city.trim().toLowerCase() === state.trim().toLowerCase();
     const locationParts = dedupeParts([
       streetLine,
       areaLine,
-      city,
+      sameCityState ? "" : city,
       state && postcode ? `${state} ${postcode}` : pickFirst(state, postcode),
     ]);
 

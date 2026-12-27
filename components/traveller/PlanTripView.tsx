@@ -697,6 +697,20 @@ export default function PlanTripView({
           <div className="flex items-center gap-3">
             <button
               type="button"
+              onClick={() => {
+                const prevOrigin = origin;
+                setOrigin(destination);
+                setDestination(prevOrigin);
+                setStops((prev) => [...prev].reverse());
+                showToast("Swapped origin & destination", "info");
+              }}
+              title="Swap origin and destination"
+              className="text-[11px] font-semibold text-[#075E54] hover:underline cursor-pointer"
+            >
+              ⇅ Swap
+            </button>
+            <button
+              type="button"
               onClick={handleLoadGoldenTriangle}
               className="text-[11px] font-medium text-[#718096] hover:text-[#075E54] cursor-pointer"
             >
